@@ -1,0 +1,162 @@
+{
+  "image_01": {
+    "event_id": "event_253",
+    "amount": "4365000",
+    "currency": "IDR",
+    "relevant_date": "2019-08-31",
+    "document_type": "payslip",
+    "amount_label": "net_pay",
+    "confidence": 0.95,
+    "notes": "August 2019 payslip. Net Pay line (Total Earnings 4,780,800 minus Total Deductions 415,800) is the settling amount, not gross salary or any single allowance line."
+  },
+  "image_02": {
+    "event_id": "event_1442",
+    "amount": "100000",
+    "currency": "INR",
+    "relevant_date": "2023-08-11",
+    "document_type": "receipt",
+    "amount_label": "balance_due",
+    "confidence": 0.9,
+    "notes": "Rent receipt showing Total Amount to be Received 2,00,000, Amount Received 1,00,000, Balance Due 1,00,000. The event is 'Outstanding rent balance', so the settling amount is the Balance Due, not the full rent total already partly paid. Receipt date 11/08/23 matches the event's event_date exactly."
+  },
+  "image_03": {
+    "event_id": "event_1545",
+    "amount": "41272.00",
+    "currency": "INR",
+    "relevant_date": "2026-02-27",
+    "document_type": "receipt",
+    "amount_label": "amount_paid",
+    "confidence": 0.95,
+    "notes": "Bill of Supply from a Bangalore grocer, dated 27/02/2026 (matches event_date exactly). Net Amount and Cash Paid both 41272.00."
+  },
+  "image_04": {
+    "event_id": "event_1700",
+    "amount": "2870.00",
+    "currency": "INR",
+    "relevant_date": null,
+    "document_type": "receipt",
+    "amount_label": "item_bill_plus_visible_delivery_fee",
+    "confidence": 0.55,
+    "notes": "Grocery delivery app order summary. The image is cropped: 'Item Bill ₹2854.00' is fully legible (verified it exactly equals the sum of the 13 listed item lines) and a 'Delivery ... ₹16.00' line is partially visible immediately below, but the final grand total ('To Pay') line is cut off and not visible in the supplied image. Used Item Bill + the visible Delivery fee (2854.00 + 16.00 = 2870.00) as the most defensible reading; any taxes/discounts beyond that are not confirmed. Lower confidence reflects the missing final total line."
+  },
+  "image_05": {
+    "event_id": "event_1786",
+    "amount": "822.05",
+    "currency": "INR",
+    "relevant_date": "2026-02-06",
+    "document_type": "bill",
+    "amount_label": "amount_due_after_due_date",
+    "confidence": 0.8,
+    "notes": "Airtel account summary: 'Amount due till 06-Feb-2026 = 704.05', 'Amount due after 06-Feb-2026 = 822.05'. The event's own settlement_date (2026-02-09) is after the 06-Feb-2026 due date, so the higher post-due-date amount is the one that will actually be charged; used 822.05 accordingly."
+  },
+  "image_06": {
+    "event_id": "event_3051",
+    "amount": "1995.00",
+    "currency": "INR",
+    "relevant_date": null,
+    "document_type": "invoice",
+    "amount_label": "total",
+    "confidence": 0.9,
+    "notes": "Blink Commerce (grocery delivery) GST invoice. Line-item total across 22 items is ₹1995.00, matching the 'Amount in Words' line exactly."
+  },
+  "image_07": {
+    "event_id": "event_3231",
+    "amount": "8528.10",
+    "currency": "INR",
+    "relevant_date": "2025-10-29",
+    "document_type": "invoice",
+    "amount_label": "grand_total",
+    "confidence": 0.9,
+    "notes": "Restaurant tax invoice dated 29-10-2025 (matches event_date exactly). SubTotal 8122.00 + SGST 203.05 + CGST 203.05 = 8528.10 (the printed 'Grand Total (RS): 8528' is a rounded display of the same figure)."
+  },
+  "image_08": {
+    "event_id": "event_4535",
+    "amount": "15339.00",
+    "currency": "INR",
+    "relevant_date": "2026-07-24",
+    "document_type": "receipt",
+    "amount_label": "total_amount_received",
+    "confidence": 0.95,
+    "notes": "Society maintenance payment receipt; Charge Date 24-07-2026 matches event_date exactly. Total Amount Received ₹15,339.00."
+  },
+  "image_09": {
+    "event_id": "event_5170",
+    "amount": "723.00",
+    "currency": "INR",
+    "relevant_date": "2026-06-07",
+    "document_type": "receipt",
+    "amount_label": "total_amount_received",
+    "confidence": 0.95,
+    "notes": "Water bill payment receipt; Charge Date 07-06-2026 matches event_date exactly. Total Amount Received ₹723.00."
+  },
+  "image_10": {
+    "event_id": "event_6033",
+    "amount": "79679.26",
+    "currency": "INR",
+    "relevant_date": null,
+    "document_type": "invoice",
+    "amount_label": "balance_due",
+    "confidence": 0.9,
+    "notes": "Large grocery GST invoice (22 line items). Total and Balance Due both ₹79,679.26."
+  },
+  "image_11": {
+    "event_id": "event_6859",
+    "amount": "3650.00",
+    "currency": "INR",
+    "relevant_date": "2023-01-19",
+    "document_type": "medical_bill",
+    "amount_label": "balance",
+    "confidence": 0.9,
+    "notes": "Hospital provisional bill dated 19-Jan-2023 (matches event_date exactly). Total Bill Amount 3650.00, Amount Paid 0.00, Balance 3650.00 -- the event is 'Hospital bill payable' (unpaid), so the full balance is the settling amount."
+  },
+  "image_12": {
+    "event_id": "event_7307",
+    "amount": "33.50",
+    "currency": "USD",
+    "relevant_date": "2025-10-01",
+    "document_type": "receipt",
+    "amount_label": "total",
+    "confidence": 0.95,
+    "notes": "CityCab taxi receipt dated 01/10/2025 21:45 (matches event_date exactly). Subtotal 33.50 + Tax 0.00 = Total 33.50 (Cash Paid 40.00 minus Change 6.50 also equals 33.50)."
+  },
+  "image_13": {
+    "event_id": "event_7941",
+    "amount": "2298.00",
+    "currency": "INR",
+    "relevant_date": null,
+    "document_type": "receipt",
+    "amount_label": "total_paid",
+    "confidence": 0.95,
+    "notes": "DailyObjects order summary for two tote bags. Total paid ₹2,298 (incl. taxes and free delivery)."
+  },
+  "image_14": {
+    "event_id": "event_9421",
+    "amount": "4593.00",
+    "currency": "INR",
+    "relevant_date": null,
+    "document_type": "receipt",
+    "amount_label": "total",
+    "confidence": 0.75,
+    "notes": "Handwritten pharmacy bill. TOTAL line reads Rs 4593, Ps 00. Confidence reduced slightly because the line items are handwritten, but the total figure itself is clearly legible."
+  },
+  "image_15": {
+    "event_id": "event_9806",
+    "amount": "9968.00",
+    "currency": "INR",
+    "relevant_date": "2026-06-07",
+    "document_type": "invoice",
+    "amount_label": "grand_total",
+    "confidence": 0.95,
+    "notes": "IndiGo airline GST invoice dated 07-Jun-2026 (matches event_date exactly). Grand Total (Incl Taxes) = 9,968.00."
+  },
+  "image_16": {
+    "event_id": "event_10521",
+    "amount": "393.22",
+    "currency": "INR",
+    "relevant_date": "2026-09-03",
+    "document_type": "invoice",
+    "amount_label": "total",
+    "confidence": 0.9,
+    "notes": "EV charging session invoice, charged on 03/09/2026 (matches event_date exactly). Total (incl. CGST+SGST) = 393.22."
+  }
+}

@@ -1,0 +1,498 @@
+#!/usr/bin/env python3
+"""
+test_hardening.py
+-------------------
+
+Regression tests for the correctness-hardening audit (PHASE3_REPORT.md).
+Each test class corresponds to one numbered item from that audit.
+
+Run with:
+    cd code && python -m unittest tests.test_hardening -v
+or:
+    python code/tests/test_hardening.py -v
+"""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from data_loader import Dataset, Event, ImageRef, PaymentOption, Profile, Request
+from events import build_user_financials, project_recurring_cashflows, normalize_event
+from facts import apply_facts_to_flows
+from fx import FxConverter
+from main import decide_for_request, fmt_amount_safe_to_pay, quantize_money, validate_row, RowValidationError
+from plans import generate_candidate_plans, choose_best_plan, _apply_changes_to_future_flows, SpendingChange
+from simulate import build_timeline, window_end_for, amount_safe_to_pay, earliest_date_for_full_payment
+
+
+def _profile(user_id="user_h", balance=Decimal("100000"), min_balance=Decimal("5000"),
+             methods=frozenset({"full_payment", "partial_payment", "installments"}),
+             max_installment_months=6, willing_stop=frozenset(), willing_reduce=frozenset(),
+             home_currency="USD") -> Profile:
+    return Profile(
+        user_id=user_id, home_currency=home_currency, current_available_balance=balance,
+        minimum_balance_to_keep=min_balance, financial_priorities=[],
+        expense_categories_to_protect=set(), expense_categories_user_is_willing_to_reduce=set(willing_reduce),
+        expense_categories_user_is_willing_to_stop=set(willing_stop),
+        payment_methods_user_will_consider=set(methods), max_installment_months=max_installment_months,
+    )
+
+
+def _request(request_id="request_h", user_id="user_h", request_date=date(2025, 1, 1),
+             requested_amount=Decimal("5000"), desired_completion_date=date(2025, 6, 1),
+             allows_partial_payment=True) -> Request:
+    return Request(
+        request_id=request_id, user_id=user_id, request_date=request_date, request_type="purchase",
+        requested_amount=requested_amount, desired_completion_date=desired_completion_date,
+        allows_partial_payment=allows_partial_payment, request_text="test",
+    )
+
+
+def _event(event_id, user_id, category, direction, amount, event_date, settlement_date=None,
+           status="settled", currency="USD", description="e", flexibility="fixed",
+           minimum_allowed_amount=None, event_type="expense") -> Event:
+    return Event(
+        event_id=event_id, user_id=user_id, event_type=event_type, description=description,
+        category=category, direction=direction, amount=amount, currency=currency,
+        event_date=event_date, settlement_date=settlement_date if settlement_date is not None else event_date,
+        status=status, linked_event_id=None, flexibility=flexibility,
+        minimum_allowed_amount=minimum_allowed_amount,
+    )
+
+
+def _dataset(profile, events, request, payment_options=None) -> Dataset:
+    events_by_user = {profile.user_id: list(events)}
+    events_by_id = {e.event_id: e for e in events}
+    payment_options_by_request = {}
+    if payment_options:
+        payment_options_by_request[request.request_id] = list(payment_options)
+    return Dataset(
+        profiles={profile.user_id: profile}, events_by_user=events_by_user, events_by_id=events_by_id,
+        events_by_linked_id={}, exchange_rates=[], payment_options_by_request=payment_options_by_request,
+        messages_by_user={}, messages_by_request={}, messages_by_event={},
+        images_by_event={}, images_by_request={},
+        requests=[request], requests_by_id={request.request_id: request}, dataset_dir=None,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Item 1: partial-payment second leg must use the BASE earliest_date
+# --------------------------------------------------------------------------- #
+
+class PartialPaymentDateTests(unittest.TestCase):
+
+    def test_second_leg_uses_base_earliest_date_not_a_recomputed_one(self):
+        profile = _profile(balance=Decimal("4500"), min_balance=Decimal("1000"),
+                            methods=frozenset({"partial_payment"}))
+        # A confirmed future credit that alone determines the base
+        # earliest_date_for_full_payment for the FULL requested amount.
+        salary = _event("event_sal", profile.user_id, "salary", "credit", Decimal("4000"),
+                         date(2025, 2, 1), status="scheduled", event_type="income")
+        request = _request(user_id=profile.user_id, requested_amount=Decimal("5000"),
+                            desired_completion_date=date(2025, 3, 1))
+        dataset = _dataset(profile, [salary], request)
+        fx = FxConverter([])
+        row = decide_for_request(dataset, fx, request, {})
+
+        self.assertEqual(row["recommended_payment_method"], "partial_payment")
+        entries = [p.split(":") for p in row["payment_plan"].split("|")]
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(entries[1][0], row["earliest_date_for_full_payment"])
+        # amount_safe_to_pay (3500) is the starting headroom (4500-1000),
+        # strictly less than the 5000 requested; the base
+        # earliest_date_for_full_payment for the FULL 5000 is when the
+        # 4000 salary lands (2025-02-01), since 4500+4000-1000=7500 >= 5000.
+        # The second leg must be that date, not some other date re-derived
+        # from a balance already reduced by the first payment.
+        self.assertEqual(row["earliest_date_for_full_payment"], "2025-02-01")
+        self.assertEqual(entries[1][0], "2025-02-01")
+
+    def test_validator_rejects_a_mismatched_second_leg_date(self):
+        profile = _profile()
+        request = _request(user_id=profile.user_id)
+        dataset = _dataset(profile, [], request)
+        financials = build_user_financials(dataset, profile.user_id, FxConverter([]), request.request_date)
+        row = {
+            "request_id": request.request_id, "amount_safe_to_pay": "2000",
+            "affordability_status": "affordable_with_plan", "recommended_payment_method": "partial_payment",
+            "payment_plan": "2025-01-01:2000|2025-01-10:3000",  # wrong second date on purpose
+            "earliest_date_for_full_payment": "2025-02-01",  # base field says Feb 1, not Jan 10
+            "spending_changes_needed": "none", "decision_explanation": "x",
+        }
+        with self.assertRaises(RowValidationError):
+            validate_row(row, request, profile, financials, [], None)
+
+
+# --------------------------------------------------------------------------- #
+# Item 2: request-date leakage
+# --------------------------------------------------------------------------- #
+
+class RequestDateLeakageTests(unittest.TestCase):
+
+    def test_future_transaction_does_not_create_a_recurring_series_for_an_earlier_request(self):
+        """Two settled occurrences of a subscription exist before an early
+        request's request_date; a THIRD occurrence settles only after that
+        date (but before a later request's date). The series must not be
+        detected for the earlier request (only 2 occurrences were knowable
+        then) but must be detected for the later one (3 are knowable)."""
+        profile = _profile(user_id="user_leak")
+        events = [
+            _event("event_s1", profile.user_id, "streaming", "debit", Decimal("15"),
+                   date(2025, 1, 1), flexibility="stoppable"),
+            _event("event_s2", profile.user_id, "streaming", "debit", Decimal("15"),
+                   date(2025, 2, 1), flexibility="stoppable"),
+            # This third occurrence only exists/settles AFTER the early
+            # request's request_date -- it must be invisible to that
+            # request's recurrence detection.
+            _event("event_s3", profile.user_id, "streaming", "debit", Decimal("15"),
+                   date(2025, 3, 1), flexibility="stoppable"),
+        ]
+        early_request = _request(request_id="request_early", user_id=profile.user_id,
+                                  request_date=date(2025, 2, 15))
+        late_request = _request(request_id="request_late", user_id=profile.user_id,
+                                 request_date=date(2025, 3, 15))
+        fx = FxConverter([])
+
+        dataset_early = _dataset(profile, events, early_request)
+        fin_early = build_user_financials(dataset_early, profile.user_id, fx, early_request.request_date)
+        streaming_series_early = [s for s in fin_early.regular_series if s.category == "streaming"]
+        self.assertEqual(
+            streaming_series_early, [],
+            "a series must not be detected using a transaction that settled after this request's own date",
+        )
+
+        dataset_late = _dataset(profile, events, late_request)
+        fin_late = build_user_financials(dataset_late, profile.user_id, fx, late_request.request_date)
+        streaming_series_late = [s for s in fin_late.regular_series if s.category == "streaming"]
+        self.assertEqual(len(streaming_series_late), 1,
+                          "the same series must be detected once all 3 occurrences are knowable")
+
+    def test_financials_cache_is_keyed_by_request_date_not_just_user(self):
+        """Two requests for the same user at different dates must not share
+        a cached UserFinancials built from the wrong date's history."""
+        profile = _profile(user_id="user_cache")
+        events = [
+            _event("event_c1", profile.user_id, "streaming", "debit", Decimal("15"), date(2025, 1, 1)),
+            _event("event_c2", profile.user_id, "streaming", "debit", Decimal("15"), date(2025, 2, 1)),
+            _event("event_c3", profile.user_id, "streaming", "debit", Decimal("15"), date(2025, 3, 1)),
+        ]
+        r1 = _request(request_id="request_c1", user_id=profile.user_id, request_date=date(2025, 2, 15))
+        r2 = _request(request_id="request_c2", user_id=profile.user_id, request_date=date(2025, 3, 15))
+        dataset = Dataset(
+            profiles={profile.user_id: profile},
+            events_by_user={profile.user_id: list(events)},
+            events_by_id={e.event_id: e for e in events},
+            events_by_linked_id={}, exchange_rates=[], payment_options_by_request={},
+            messages_by_user={}, messages_by_request={}, messages_by_event={},
+            images_by_event={}, images_by_request={},
+            requests=[r1, r2], requests_by_id={r1.request_id: r1, r2.request_id: r2}, dataset_dir=None,
+        )
+        fx = FxConverter([])
+        cache = {}
+        decide_for_request(dataset, fx, r1, cache)
+        decide_for_request(dataset, fx, r2, cache)
+        self.assertEqual(len(cache), 2, "each (user, request_date) pair must get its own financials entry")
+
+
+# --------------------------------------------------------------------------- #
+# Item 3: settlement_date=None must never crash
+# --------------------------------------------------------------------------- #
+
+class SettlementDateFallbackTests(unittest.TestCase):
+
+    def test_missing_settlement_date_falls_back_to_event_date(self):
+        profile = _profile()
+        event = _event("event_ns", profile.user_id, "utilities", "debit", Decimal("100"),
+                        date(2025, 1, 5), settlement_date=None, status="scheduled")
+        cf = normalize_event(event, profile, FxConverter([]))
+        self.assertIsNotNone(cf)
+        self.assertEqual(cf.flow_date, date(2025, 1, 5))
+
+    def test_pipeline_does_not_crash_with_a_null_settlement_date(self):
+        profile = _profile()
+        event = _event("event_ns2", profile.user_id, "utilities", "debit", Decimal("100"),
+                        date(2025, 1, 5), settlement_date=None, status="scheduled")
+        request = _request(user_id=profile.user_id)
+        dataset = _dataset(profile, [event], request)
+        row = decide_for_request(dataset, FxConverter([]), request, {})
+        self.assertIn(row["affordability_status"], {"affordable_now", "affordable_with_plan",
+                                                      "affordable_later", "not_affordable"})
+
+
+# --------------------------------------------------------------------------- #
+# Item 4: foreign-currency income -- regular is projected, irregular is not
+# --------------------------------------------------------------------------- #
+
+class ForeignCurrencyIncomeTests(unittest.TestCase):
+
+    def test_regular_foreign_salary_is_projected(self):
+        profile = _profile(home_currency="INR")
+        events = [
+            _event(f"event_fs{i}", profile.user_id, "salary", "credit", Decimal("1000"),
+                   date(2024, 10 + i, 15), currency="USD", event_type="income")
+            for i in range(3)
+        ]
+        rates = [FxConverter([])]  # placeholder, replaced below
+        from data_loader import ExchangeRate
+        fx = FxConverter([ExchangeRate(date(2024, 1, 1), "USD", "INR", Decimal("83"))])
+        request = _request(user_id=profile.user_id, request_date=date(2025, 1, 1))
+        dataset = _dataset(profile, events, request)
+        fin = build_user_financials(dataset, profile.user_id, fx, request.request_date)
+        salary_series = [s for s in fin.regular_series if s.category == "salary"]
+        self.assertEqual(len(salary_series), 1, "a genuinely regular foreign salary must be detected")
+        window_end = window_end_for(request.request_date)
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        self.assertTrue(any(cf.category == "salary" for cf in projected),
+                         "a regular foreign salary must be projected forward like any domestic one")
+
+    def test_irregular_foreign_income_is_not_projected(self):
+        profile = _profile(home_currency="INR")
+        # Same 3 occurrences, but at haphazard, non-regular dates/amounts.
+        events = [
+            _event("event_fi1", profile.user_id, "salary", "credit", Decimal("400"),
+                   date(2024, 10, 3), currency="USD", event_type="income", description="Gig payout"),
+            _event("event_fi2", profile.user_id, "salary", "credit", Decimal("1200"),
+                   date(2024, 10, 21), currency="USD", event_type="income", description="Gig payout"),
+            _event("event_fi3", profile.user_id, "salary", "credit", Decimal("700"),
+                   date(2024, 12, 2), currency="USD", event_type="income", description="Gig payout"),
+        ]
+        from data_loader import ExchangeRate
+        fx = FxConverter([ExchangeRate(date(2024, 1, 1), "USD", "INR", Decimal("83"))])
+        request = _request(user_id=profile.user_id, request_date=date(2025, 1, 1))
+        dataset = _dataset(profile, events, request)
+        fin = build_user_financials(dataset, profile.user_id, fx, request.request_date)
+        self.assertEqual(
+            [s for s in fin.regular_series if s.category == "salary"], [],
+            "an irregular foreign credit must fail the same regularity test an irregular domestic one would",
+        )
+
+
+# --------------------------------------------------------------------------- #
+# Item 5: FX before the first available rate date
+# --------------------------------------------------------------------------- #
+
+class FxPreHistoryTests(unittest.TestCase):
+
+    def test_rate_before_history_falls_back_gracefully_without_crashing(self):
+        from data_loader import ExchangeRate
+        fx = FxConverter([
+            ExchangeRate(date(2024, 6, 1), "USD", "INR", Decimal("83")),
+            ExchangeRate(date(2024, 7, 1), "USD", "INR", Decimal("84")),
+        ])
+        # Requesting a rate for a date before any rate was ever published.
+        rate = fx.get_rate("USD", "INR", date(2020, 1, 1))
+        self.assertEqual(rate, Decimal("83"), "falls back to the earliest available rate, not a crash")
+
+
+# --------------------------------------------------------------------------- #
+# Item 6: spending-change search generalization
+# --------------------------------------------------------------------------- #
+
+class SpendingChangeGeneralizationTests(unittest.TestCase):
+
+    def test_installments_can_be_rescued_by_a_spending_change(self):
+        profile = _profile(
+            balance=Decimal("10000"), min_balance=Decimal("9000"),
+            methods=frozenset({"installments"}), max_installment_months=6,
+            willing_stop=frozenset({"streaming"}),
+        )
+        # A stoppable subscription whose next occurrence would otherwise
+        # breach the minimum right when the first installment is due.
+        sub_history = [
+            _event(f"event_sub{i}", profile.user_id, "streaming", "debit", Decimal("500"),
+                   date(2024, 10 + i, 10), flexibility="stoppable", description="Video plan")
+            for i in range(3)
+        ]
+        request = _request(user_id=profile.user_id, requested_amount=Decimal("300"),
+                            request_date=date(2025, 1, 1), desired_completion_date=date(2025, 3, 1))
+        option = PaymentOption(
+            payment_option_id="payment_option_01", request_id=request.request_id,
+            payment_method="installments", payment_amount=Decimal("150"), number_of_payments=2,
+            first_payment_date=date(2025, 1, 5), payment_frequency_days=28,
+            financing_fee=Decimal("0"), total_payable_amount=Decimal("300"),
+        )
+        dataset = _dataset(profile, sub_history, request, [option])
+        fx = FxConverter([])
+        financials = build_user_financials(dataset, profile.user_id, fx, request.request_date)
+        window_end = window_end_for(request.request_date)
+        future_ledger = [cf for cf in financials.ledger_cashflows_by_event_id.values()
+                          if request.request_date < cf.flow_date <= window_end]
+        projected = project_recurring_cashflows(financials, fx, request.request_date, window_end)
+        future_flows = future_ledger + projected
+        timeline = build_timeline(request.request_date, profile.current_available_balance,
+                                   profile.minimum_balance_to_keep, future_flows)
+        base_safe = amount_safe_to_pay(timeline, request.requested_amount)
+        base_earliest = earliest_date_for_full_payment(timeline, request.requested_amount)
+        candidates = generate_candidate_plans(
+            request, financials, timeline, future_flows, [option], base_safe, base_earliest, fx,
+        )
+        installment_plans = [p for p in candidates if p.method == "installments"]
+        self.assertTrue(any(p.spending_changes for p in installment_plans),
+                         "an installment plan rescued by a spending change must appear as a candidate")
+        for p in installment_plans:
+            # The schedule itself is never altered by the spending change.
+            self.assertEqual(p.payments, [(date(2025, 1, 5), Decimal("150")), (date(2025, 2, 2), Decimal("150"))])
+
+    def test_stop_suppresses_a_matching_scheduled_ledger_occurrence_too(self):
+        """A future SCHEDULED (already-ledger, not merely projected)
+        occurrence of the same subscription must also be suppressed by a
+        stop action targeting that series -- not just projected ones."""
+        profile = _profile(willing_stop=frozenset({"streaming"}))
+        history = [
+            _event(f"event_h{i}", profile.user_id, "streaming", "debit", Decimal("15"),
+                   date(2024, 10 + i, 10), flexibility="stoppable", description="Video plan")
+            for i in range(3)
+        ]
+        # A real future ledger row for the SAME series (not a projection).
+        scheduled = _event("event_future_sched", profile.user_id, "streaming", "debit", Decimal("15"),
+                            date(2025, 1, 10), status="scheduled", flexibility="stoppable",
+                            description="Video plan")
+        request = _request(user_id=profile.user_id, request_date=date(2025, 1, 1))
+        dataset = _dataset(profile, history + [scheduled], request)
+        fx = FxConverter([])
+        financials = build_user_financials(dataset, profile.user_id, fx, request.request_date)
+        window_end = window_end_for(request.request_date)
+        future_ledger = [cf for cf in financials.ledger_cashflows_by_event_id.values()
+                          if request.request_date < cf.flow_date <= window_end]
+        projected = project_recurring_cashflows(financials, fx, request.request_date, window_end)
+        future_flows = future_ledger + projected
+        series = next(s for s in financials.regular_series if s.category == "streaming")
+        stop = SpendingChange("stop", series.last_occurrence_event_id)
+        adjusted = _apply_changes_to_future_flows(future_flows, [stop], financials.regular_series)
+        self.assertFalse(any(cf.category == "streaming" for cf in adjusted),
+                          "both the projected and the scheduled-ledger occurrence must be suppressed")
+
+
+# --------------------------------------------------------------------------- #
+# Item 9: malformed installment options
+# --------------------------------------------------------------------------- #
+
+class MalformedInstallmentTests(unittest.TestCase):
+
+    def _base_setup(self, option: PaymentOption):
+        profile = _profile(methods=frozenset({"installments"}), max_installment_months=6)
+        request = _request(user_id=profile.user_id, requested_amount=Decimal("300"))
+        dataset = _dataset(profile, [], request, [option])
+        fx = FxConverter([])
+        financials = build_user_financials(dataset, profile.user_id, fx, request.request_date)
+        window_end = window_end_for(request.request_date)
+        timeline = build_timeline(request.request_date, profile.current_available_balance,
+                                   profile.minimum_balance_to_keep, [])
+        base_safe = amount_safe_to_pay(timeline, request.requested_amount)
+        base_earliest = earliest_date_for_full_payment(timeline, request.requested_amount)
+        return generate_candidate_plans(request, financials, timeline, [], [option],
+                                         base_safe, base_earliest, fx)
+
+    def test_zero_payments_option_is_skipped_not_crashed(self):
+        opt = PaymentOption(
+            payment_option_id="payment_option_bad1", request_id="request_h",
+            payment_method="installments", payment_amount=Decimal("100"), number_of_payments=0,
+            first_payment_date=date(2025, 1, 5), payment_frequency_days=28,
+            financing_fee=Decimal("0"), total_payable_amount=Decimal("0"),
+        )
+        plans = self._base_setup(opt)  # must not raise
+        self.assertFalse(any(p.payment_option_id == "payment_option_bad1" for p in plans))
+
+    def test_negative_frequency_option_is_skipped_not_crashed(self):
+        opt = PaymentOption(
+            payment_option_id="payment_option_bad2", request_id="request_h",
+            payment_method="installments", payment_amount=Decimal("100"), number_of_payments=3,
+            first_payment_date=date(2025, 1, 5), payment_frequency_days=-10,
+            financing_fee=Decimal("0"), total_payable_amount=Decimal("300"),
+        )
+        plans = self._base_setup(opt)  # must not raise
+        self.assertFalse(any(p.payment_option_id == "payment_option_bad2" for p in plans))
+
+
+# --------------------------------------------------------------------------- #
+# Item 10: output validation
+# --------------------------------------------------------------------------- #
+
+class OutputValidationTests(unittest.TestCase):
+
+    def _minimal(self):
+        profile = _profile()
+        request = _request(user_id=profile.user_id)
+        dataset = _dataset(profile, [], request)
+        financials = build_user_financials(dataset, profile.user_id, FxConverter([]), request.request_date)
+        return request, profile, financials
+
+    def test_rejects_wrong_column_set(self):
+        request, profile, financials = self._minimal()
+        row = {"request_id": request.request_id, "amount_safe_to_pay": "0"}  # missing columns
+        with self.assertRaises(RowValidationError):
+            validate_row(row, request, profile, financials, [], None)
+
+    def test_rejects_mismatched_request_id(self):
+        request, profile, financials = self._minimal()
+        row = {
+            "request_id": "request_other", "amount_safe_to_pay": "0",
+            "affordability_status": "not_affordable", "recommended_payment_method": "not_recommended",
+            "payment_plan": "none", "earliest_date_for_full_payment": "",
+            "spending_changes_needed": "none", "decision_explanation": "x",
+        }
+        with self.assertRaises(RowValidationError):
+            validate_row(row, request, profile, financials, [], None)
+
+    def test_rejects_inconsistent_status_method_pair(self):
+        request, profile, financials = self._minimal()
+        row = {
+            "request_id": request.request_id, "amount_safe_to_pay": "0",
+            "affordability_status": "affordable_now",  # inconsistent with not_recommended
+            "recommended_payment_method": "not_recommended",
+            "payment_plan": "none", "earliest_date_for_full_payment": request.request_date.isoformat(),
+            "spending_changes_needed": "none", "decision_explanation": "x",
+        }
+        with self.assertRaises(RowValidationError):
+            validate_row(row, request, profile, financials, [], None)
+
+    def test_rejects_spending_change_on_an_unknown_event(self):
+        request, profile, financials = self._minimal()
+        row = {
+            "request_id": request.request_id, "amount_safe_to_pay": "100",
+            "affordability_status": "affordable_now", "recommended_payment_method": "full_payment",
+            "payment_plan": f"{request.request_date.isoformat()}:100",
+            "earliest_date_for_full_payment": request.request_date.isoformat(),
+            "spending_changes_needed": "stop:event_not_a_real_series", "decision_explanation": "x",
+        }
+        with self.assertRaises(RowValidationError):
+            validate_row(row, request, profile, financials, [], None)
+
+
+# --------------------------------------------------------------------------- #
+# Item 11: Decimal / money precision
+# --------------------------------------------------------------------------- #
+
+class MoneyPrecisionTests(unittest.TestCase):
+
+    def test_long_repeating_decimal_is_quantized_to_cents(self):
+        # 1/0.92 does not terminate in base 10.
+        long_decimal = Decimal(1) / Decimal("0.92")
+        self.assertGreater(len(str(long_decimal)), 10)
+        rounded = quantize_money(long_decimal)
+        self.assertEqual(rounded, Decimal("1.09"))
+
+    def test_amount_safe_to_pay_rounds_down_never_over_the_bound(self):
+        requested = Decimal("100.00")
+        # A hypothetical raw headroom just a hair over 99.995 -- rounding
+        # half-up would report 100.00 even though the true safe amount is
+        # marginally less; ROUND_DOWN must never overstate it.
+        raw = Decimal("99.999")
+        result = fmt_amount_safe_to_pay(raw, requested)
+        self.assertEqual(result, Decimal("99.99"))
+        self.assertLessEqual(result, requested)
+
+    def test_amount_safe_to_pay_clamped_to_requested_amount(self):
+        requested = Decimal("50.00")
+        result = fmt_amount_safe_to_pay(Decimal("500"), requested)
+        self.assertEqual(result, requested)
+
+
+if __name__ == "__main__":
+    unittest.main()

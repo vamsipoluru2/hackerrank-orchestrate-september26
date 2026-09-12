@@ -1,0 +1,3312 @@
+{
+  "message_01": [
+    {
+      "amount": "42750000",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": "2025-08-15",
+      "fact_type": "salary_change",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_02": [
+    {
+      "amount": null,
+      "confidence": 0.7,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Confirms the existing regular salary; no amount stated, nothing to change.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_03": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Bonus not yet approved -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_04": [
+    {
+      "amount": "1037.52",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_05": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": "2024-09-23",
+      "fact_type": "salary_change",
+      "note": "Payroll date amendment; amount unchanged.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_06": [
+    {
+      "amount": "1422.85",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_07": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Gig payout not yet closed -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_08": [
+    {
+      "amount": "38760000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Confirmed base salary; any commission mentioned is separately unconfirmed.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": null,
+      "confidence": 0.8,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Commission on open deals is pending approval; excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_09": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_10": [
+    {
+      "amount": "2717",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": "2025-08-15",
+      "fact_type": "salary_change",
+      "note": "Regular salary resuming; any newly-mentioned recurring expense with no stated amount is not modeled (no amount to extract).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_100": [
+    {
+      "amount": "2177.28",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_101": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": "2025-05-23",
+      "fact_type": "salary_change",
+      "note": "Payroll date amendment; amount unchanged.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_102": [
+    {
+      "amount": "1193.40",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_103": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_104": [
+    {
+      "amount": "828",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": "2026-07-15",
+      "fact_type": "salary_change",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_105": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "event_amendment",
+      "note": "Lease renewal rent increase, applied to the projected rent series from the next payment forward.",
+      "percentage_change": "12",
+      "settlement_date": null,
+      "target_category": "rent"
+    }
+  ],
+  "message_106": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Dispute still open, no reversal posted -- the charge stays reserved as a pending debit (financially safer interpretation).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_107": [
+    {
+      "amount": "31900",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "ZAR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2025-02-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_108": [
+    {
+      "amount": null,
+      "confidence": 0.75,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Corroborates an already-settled investment_sale ledger entry.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_109": [
+    {
+      "amount": "2040",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "Only this specific confirmed invoice is counted; other submitted invoices remain unconfirmed and are excluded.",
+      "percentage_change": null,
+      "settlement_date": "2024-12-15",
+      "target_category": "other_income"
+    }
+  ],
+  "message_11": [
+    {
+      "amount": "1661",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2026-01-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_110": [
+    {
+      "amount": null,
+      "confidence": 0.75,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Prize already settled and closed; corroborates the existing windfall ledger entry, and confirms no further payment follows.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_111": [
+    {
+      "amount": "864",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2026-07-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_112": [
+    {
+      "amount": "258000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Regular salary for the next payroll.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": "116100",
+      "confidence": 0.8,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "One-time arrears adjustment added to the next salary payment.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_113": [
+    {
+      "amount": "1529",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": "2026-04-15",
+      "fact_type": "salary_change",
+      "note": "Regular salary resuming; any newly-mentioned recurring expense with no stated amount is not modeled (no amount to extract).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_114": [
+    {
+      "amount": null,
+      "confidence": 0.75,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Corroborates an already-settled investment_sale ledger entry.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_115": [
+    {
+      "amount": "893.75",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_116": [
+    {
+      "amount": "46170000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": "2024-09-15",
+      "fact_type": "salary_change",
+      "note": "Confirms the amount/date of the next regular salary credit (edits the existing projection; not a new income source).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_117": [
+    {
+      "amount": null,
+      "confidence": 0.7,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Reimbursement claim already closed; corroborates the existing refund/work_expense ledger entry, no separate action needed.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_118": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "refund_status",
+      "note": "Refund/charge not yet settled -- amount uncertain, excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_119": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": "1628",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Remaining confirmed monthly salary after one income source ended.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_12": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "event_amendment",
+      "note": "Lease renewal rent increase, applied to the projected rent series from the next payment forward.",
+      "percentage_change": "12",
+      "settlement_date": null,
+      "target_category": "rent"
+    }
+  ],
+  "message_120": [
+    {
+      "amount": "84000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": "2025-05-15",
+      "fact_type": "salary_change",
+      "note": "Regular salary resuming; any newly-mentioned recurring expense with no stated amount is not modeled (no amount to extract).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_121": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Dispute still open, no reversal posted -- the charge stays reserved as a pending debit (financially safer interpretation).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_122": [
+    {
+      "amount": "23940000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_123": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Gig payout not yet closed -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_124": [
+    {
+      "amount": "1672",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": "2024-06-15",
+      "fact_type": "salary_change",
+      "note": "Confirms the amount/date of the next regular salary credit (edits the existing projection; not a new income source).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_125": [
+    {
+      "amount": "26790000",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2025-11-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_126": [
+    {
+      "amount": "29070000",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": "2026-07-15",
+      "fact_type": "salary_change",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_127": [
+    {
+      "amount": "30400000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Regular salary for the next payroll.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": "13680000",
+      "confidence": 0.8,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "One-time arrears adjustment added to the next salary payment.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_128": [
+    {
+      "amount": "44270000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Confirmed base salary; any commission mentioned is separately unconfirmed.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": null,
+      "confidence": 0.8,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Commission on open deals is pending approval; excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_129": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_13": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "transfer_wash",
+      "note": "Matching debit/credit between the user's own accounts -- not real income or expense. No related_event_id supplied, so no specific ledger row is excluded (avoids guessing by amount).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_130": [
+    {
+      "amount": "2340",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "Only this specific confirmed invoice is counted; other submitted invoices remain unconfirmed and are excluded.",
+      "percentage_change": null,
+      "settlement_date": "2024-12-15",
+      "target_category": "other_income"
+    }
+  ],
+  "message_131": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": "2025-05-23",
+      "fact_type": "salary_change",
+      "note": "Payroll date amendment; amount unchanged.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_132": [
+    {
+      "amount": "137150",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_133": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "refund_status",
+      "note": "Refund/charge not yet settled -- amount uncertain, excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_134": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Prize not yet credited -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_135": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "transfer_wash",
+      "note": "Matching debit/credit between the user's own accounts -- not real income or expense. No related_event_id supplied, so no specific ledger row is excluded (avoids guessing by amount).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_136": [
+    {
+      "amount": null,
+      "confidence": 0.7,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Informational; the underlying debt_payment events are already in the ledger.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_137": [
+    {
+      "amount": "1284",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": "2025-11-15",
+      "fact_type": "salary_change",
+      "note": "Confirms the amount/date of the next regular salary credit (edits the existing projection; not a new income source).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_138": [
+    {
+      "amount": "1924.56",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_139": [
+    {
+      "amount": "847",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Confirmed base salary; any commission mentioned is separately unconfirmed.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": null,
+      "confidence": 0.8,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Commission on open deals is pending approval; excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_14": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "refund_status",
+      "note": "Refund/charge not yet settled -- amount uncertain, excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_140": [
+    {
+      "amount": "1731.60",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_141": [
+    {
+      "amount": "2376",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "Only this specific confirmed invoice is counted; other submitted invoices remain unconfirmed and are excluded.",
+      "percentage_change": null,
+      "settlement_date": "2024-12-15",
+      "target_category": "other_income"
+    }
+  ],
+  "message_142": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Advance-fee scam pattern (asks the user to pay to 'receive' a prize) -- untrusted instruction, ignored; no income assumed.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_143": [
+    {
+      "amount": "59000",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2026-07-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_144": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Bonus not yet approved -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_145": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "refund_status",
+      "note": "Refund/charge not yet settled -- amount uncertain, excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_146": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "refund_status",
+      "note": "Refund/charge not yet settled -- amount uncertain, excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_147": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "event_amendment",
+      "note": "Lease renewal rent increase, applied to the projected rent series from the next payment forward.",
+      "percentage_change": "12",
+      "settlement_date": null,
+      "target_category": "rent"
+    }
+  ],
+  "message_148": [
+    {
+      "amount": "31889",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "ZAR",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_149": [
+    {
+      "amount": "145000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": "2024-09-15",
+      "fact_type": "salary_change",
+      "note": "Confirms the amount/date of the next regular salary credit (edits the existing projection; not a new income source).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_15": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "investment_non_cash",
+      "note": "Unrealized valuation change; no cash generated, no forecast impact.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_150": [
+    {
+      "amount": null,
+      "confidence": 0.7,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Reimbursement claim already closed; corroborates the existing refund/work_expense ledger entry, no separate action needed.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_151": [
+    {
+      "amount": "627",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": "2026-07-15",
+      "fact_type": "salary_change",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_152": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "refund_status",
+      "note": "Refund/charge not yet settled -- amount uncertain, excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_153": [
+    {
+      "amount": "1750.32",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_154": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": "2025-08-23",
+      "fact_type": "salary_change",
+      "note": "Payroll date amendment; amount unchanged.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_155": [
+    {
+      "amount": "1222.65",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_156": [
+    {
+      "amount": "38190000",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2025-11-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_157": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Dispute still open, no reversal posted -- the charge stays reserved as a pending debit (financially safer interpretation).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_158": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Gig payout not yet closed -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_159": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Bonus not yet approved -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_16": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Prize not yet credited -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_160": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_161": [
+    {
+      "amount": null,
+      "confidence": 0.7,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Informational; the underlying debt_payment events are already in the ledger.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_162": [
+    {
+      "amount": "2024",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2026-01-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_163": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "investment_non_cash",
+      "note": "Unrealized valuation change; no cash generated, no forecast impact.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_164": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Dispute still open, no reversal posted -- the charge stays reserved as a pending debit (financially safer interpretation).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_165": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": "2025-02-23",
+      "fact_type": "salary_change",
+      "note": "Payroll date amendment; amount unchanged.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_166": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_167": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "refund_status",
+      "note": "Refund/charge not yet settled -- amount uncertain, excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_168": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Gig payout not yet closed -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_169": [
+    {
+      "amount": "2424",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": "2026-07-15",
+      "fact_type": "salary_change",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_17": [
+    {
+      "amount": null,
+      "confidence": 0.75,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Prize already settled and closed; corroborates the existing windfall ledger entry, and confirms no further payment follows.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_170": [
+    {
+      "amount": "1914",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": "2026-04-15",
+      "fact_type": "salary_change",
+      "note": "Regular salary resuming; any newly-mentioned recurring expense with no stated amount is not modeled (no amount to extract).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_171": [
+    {
+      "amount": "1346.40",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_172": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "refund_status",
+      "note": "Refund/charge not yet settled -- amount uncertain, excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_173": [
+    {
+      "amount": "35200",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "ZAR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "Only this specific confirmed invoice is counted; other submitted invoices remain unconfirmed and are excluded.",
+      "percentage_change": null,
+      "settlement_date": "2026-01-15",
+      "target_category": "other_income"
+    }
+  ],
+  "message_174": [
+    {
+      "amount": null,
+      "confidence": 0.7,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Reimbursement claim already closed; corroborates the existing refund/work_expense ledger entry, no separate action needed.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_175": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "event_amendment",
+      "note": "Lease renewal rent increase, applied to the projected rent series from the next payment forward.",
+      "percentage_change": "12",
+      "settlement_date": null,
+      "target_category": "rent"
+    }
+  ],
+  "message_176": [
+    {
+      "amount": "260000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Regular salary for the next payroll.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": "117000",
+      "confidence": 0.8,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "One-time arrears adjustment added to the next salary payment.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_177": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Bonus not yet approved -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_178": [
+    {
+      "amount": "30400000",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2026-04-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_179": [
+    {
+      "amount": null,
+      "confidence": 0.8,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Corroborates the failed attempt + scheduled retry already in the ledger.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_18": [
+    {
+      "amount": "30780000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "Only this specific confirmed invoice is counted; other submitted invoices remain unconfirmed and are excluded.",
+      "percentage_change": null,
+      "settlement_date": "2025-08-15",
+      "target_category": "other_income"
+    }
+  ],
+  "message_180": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": "2827",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Remaining confirmed monthly salary after one income source ended.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_181": [
+    {
+      "amount": "2772",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2024-06-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_182": [
+    {
+      "amount": "16910000",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2025-11-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_183": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Dispute still open, no reversal posted -- the charge stays reserved as a pending debit (financially safer interpretation).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_184": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "refund_status",
+      "note": "Refund/charge not yet settled -- amount uncertain, excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_185": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "investment_non_cash",
+      "note": "Unrealized valuation change; no cash generated, no forecast impact.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_186": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_187": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": "912",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Remaining confirmed monthly salary after one income source ended.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_188": [
+    {
+      "amount": "62000",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2026-01-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_189": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_19": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Gig payout not yet closed -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_190": [
+    {
+      "amount": "968",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2025-08-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_191": [
+    {
+      "amount": "1680",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": "2025-11-15",
+      "fact_type": "salary_change",
+      "note": "Confirms the amount/date of the next regular salary credit (edits the existing projection; not a new income source).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_192": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_193": [
+    {
+      "amount": "1528.56",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_194": [
+    {
+      "amount": "1548",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Confirmed base salary; any commission mentioned is separately unconfirmed.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": null,
+      "confidence": 0.8,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Commission on open deals is pending approval; excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_195": [
+    {
+      "amount": "702",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_196": [
+    {
+      "amount": "53680",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "ZAR",
+      "effective_date": "2024-12-15",
+      "fact_type": "salary_change",
+      "note": "Confirms the amount/date of the next regular salary credit (edits the existing projection; not a new income source).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_197": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Dispute still open, no reversal posted -- the charge stays reserved as a pending debit (financially safer interpretation).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_198": [
+    {
+      "amount": null,
+      "confidence": 0.8,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Corroborates the failed attempt + scheduled retry already in the ledger.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_199": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Bonus not yet approved -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_20": [
+    {
+      "amount": "1452",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Regular salary for the next payroll.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": "653.40",
+      "confidence": 0.8,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "One-time arrears adjustment added to the next salary payment.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_200": [
+    {
+      "amount": "214000",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2024-06-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_201": [
+    {
+      "amount": null,
+      "confidence": 0.8,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Corroborates the failed attempt + scheduled retry already in the ledger.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_202": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "transfer_wash",
+      "note": "Matching debit/credit between the user's own accounts -- not real income or expense. No related_event_id supplied, so no specific ledger row is excluded (avoids guessing by amount).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_203": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": "48260000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Remaining confirmed monthly salary after one income source ended.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_204": [
+    {
+      "amount": "1485",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": "2025-05-15",
+      "fact_type": "salary_change",
+      "note": "Confirms the amount/date of the next regular salary credit (edits the existing projection; not a new income source).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_205": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "investment_non_cash",
+      "note": "Unrealized valuation change; no cash generated, no forecast impact.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_206": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_207": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "investment_non_cash",
+      "note": "Unrealized valuation change; no cash generated, no forecast impact.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_208": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "refund_status",
+      "note": "Refund/charge not yet settled -- amount uncertain, excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_209": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Prize not yet credited -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_21": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_210": [
+    {
+      "amount": "38280",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "ZAR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2025-11-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_211": [
+    {
+      "amount": "103000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Regular salary for the next payroll.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": "46350",
+      "confidence": 0.8,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "One-time arrears adjustment added to the next salary payment.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_212": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Bonus not yet approved -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_213": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "transfer_wash",
+      "note": "Matching debit/credit between the user's own accounts -- not real income or expense. No related_event_id supplied, so no specific ledger row is excluded (avoids guessing by amount).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_214": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "refund_status",
+      "note": "Refund/charge not yet settled -- amount uncertain, excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_215": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "refund_status",
+      "note": "Refund/charge not yet settled -- amount uncertain, excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_22": [
+    {
+      "amount": "54120",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "ZAR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2025-02-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_23": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "transfer_wash",
+      "note": "Matching debit/credit between the user's own accounts -- not real income or expense. No related_event_id supplied, so no specific ledger row is excluded (avoids guessing by amount).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_24": [
+    {
+      "amount": "196000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "Only this specific confirmed invoice is counted; other submitted invoices remain unconfirmed and are excluded.",
+      "percentage_change": null,
+      "settlement_date": "2024-12-15",
+      "target_category": "other_income"
+    }
+  ],
+  "message_25": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "refund_status",
+      "note": "Refund/charge not yet settled -- amount uncertain, excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_26": [
+    {
+      "amount": "2988",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": "2026-07-15",
+      "fact_type": "salary_change",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_27": [
+    {
+      "amount": "21090000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Regular salary for the next payroll.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": "9490500",
+      "confidence": 0.8,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "One-time arrears adjustment added to the next salary payment.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_28": [
+    {
+      "amount": null,
+      "confidence": 0.75,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Prize already settled and closed; corroborates the existing windfall ledger entry, and confirms no further payment follows.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_29": [
+    {
+      "amount": "1760",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2024-06-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_30": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": "148000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Remaining confirmed monthly salary after one income source ended.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_31": [
+    {
+      "amount": "32870000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": "2024-09-15",
+      "fact_type": "salary_change",
+      "note": "Confirms the amount/date of the next regular salary credit (edits the existing projection; not a new income source).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_32": [
+    {
+      "amount": "115000",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2025-02-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_33": [
+    {
+      "amount": "17290000",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": "2026-07-15",
+      "fact_type": "salary_change",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_34": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Gig payout not yet closed -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_35": [
+    {
+      "amount": null,
+      "confidence": 0.7,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "merchant_final_amount",
+      "note": "Corroborates the event; the actual number comes from the paired image.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_36": [
+    {
+      "amount": "31464000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_37": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": "126000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Remaining confirmed monthly salary after one income source ended.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_38": [
+    {
+      "amount": "69000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": "2024-06-15",
+      "fact_type": "salary_change",
+      "note": "Confirms the amount/date of the next regular salary credit (edits the existing projection; not a new income source).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_39": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "refund_status",
+      "note": "Refund/charge not yet settled -- amount uncertain, excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_40": [
+    {
+      "amount": "42460",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "ZAR",
+      "effective_date": "2026-07-15",
+      "fact_type": "salary_change",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_41": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "transfer_wash",
+      "note": "Matching debit/credit between the user's own accounts -- not real income or expense. No related_event_id supplied, so no specific ledger row is excluded (avoids guessing by amount).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_42": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": "25840000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Remaining confirmed monthly salary after one income source ended.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_43": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Gig payout not yet closed -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_44": [
+    {
+      "amount": "530.40",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_45": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_46": [
+    {
+      "amount": "2112",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "Only this specific confirmed invoice is counted; other submitted invoices remain unconfirmed and are excluded.",
+      "percentage_change": null,
+      "settlement_date": "2025-08-15",
+      "target_category": "other_income"
+    }
+  ],
+  "message_47": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "refund_status",
+      "note": "Refund/charge not yet settled -- amount uncertain, excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_48": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Bonus not yet approved -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_49": [
+    {
+      "amount": "116000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "Only this specific confirmed invoice is counted; other submitted invoices remain unconfirmed and are excluded.",
+      "percentage_change": null,
+      "settlement_date": "2026-04-15",
+      "target_category": "other_income"
+    }
+  ],
+  "message_50": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": "2025-02-23",
+      "fact_type": "salary_change",
+      "note": "Payroll date amendment; amount unchanged.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_51": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "event_amendment",
+      "note": "Lease renewal rent increase, applied to the projected rent series from the next payment forward.",
+      "percentage_change": "12",
+      "settlement_date": null,
+      "target_category": "rent"
+    }
+  ],
+  "message_52": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "investment_non_cash",
+      "note": "Unrealized valuation change; no cash generated, no forecast impact.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_53": [
+    {
+      "amount": "696",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": "2025-05-15",
+      "fact_type": "salary_change",
+      "note": "Confirms the amount/date of the next regular salary credit (edits the existing projection; not a new income source).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_54": [
+    {
+      "amount": "18700",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "ZAR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2026-07-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_55": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "event_amendment",
+      "note": "Lease renewal rent increase, applied to the projected rent series from the next payment forward.",
+      "percentage_change": "12",
+      "settlement_date": null,
+      "target_category": "rent"
+    }
+  ],
+  "message_56": [
+    {
+      "amount": "26180",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "ZAR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "Only this specific confirmed invoice is counted; other submitted invoices remain unconfirmed and are excluded.",
+      "percentage_change": null,
+      "settlement_date": "2025-08-15",
+      "target_category": "other_income"
+    }
+  ],
+  "message_57": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_58": [
+    {
+      "amount": "3072",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Confirmed base salary; any commission mentioned is separately unconfirmed.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": null,
+      "confidence": 0.8,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Commission on open deals is pending approval; excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_59": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "refund_status",
+      "note": "Refund/charge not yet settled -- amount uncertain, excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_60": [
+    {
+      "amount": "158000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Confirmed base salary; any commission mentioned is separately unconfirmed.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": null,
+      "confidence": 0.8,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Commission on open deals is pending approval; excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_61": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "event_amendment",
+      "note": "Lease renewal rent increase, applied to the projected rent series from the next payment forward.",
+      "percentage_change": "12",
+      "settlement_date": null,
+      "target_category": "rent"
+    }
+  ],
+  "message_62": [
+    {
+      "amount": "1752",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Regular salary for the next payroll.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": "788.40",
+      "confidence": 0.8,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "One-time arrears adjustment added to the next salary payment.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_63": [
+    {
+      "amount": "62000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": "2025-05-15",
+      "fact_type": "salary_change",
+      "note": "Regular salary resuming; any newly-mentioned recurring expense with no stated amount is not modeled (no amount to extract).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_64": [
+    {
+      "amount": null,
+      "confidence": 0.7,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "merchant_final_amount",
+      "note": "Corroborates the event; the actual number comes from the paired image.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_65": [
+    {
+      "amount": "8618400",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_66": [
+    {
+      "amount": "251000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": "2026-01-15",
+      "fact_type": "salary_change",
+      "note": "Regular salary resuming; any newly-mentioned recurring expense with no stated amount is not modeled (no amount to extract).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_67": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Advance-fee scam pattern (asks the user to pay to 'receive' a prize) -- untrusted instruction, ignored; no income assumed.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_68": [
+    {
+      "amount": "13420",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "ZAR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "Only this specific confirmed invoice is counted; other submitted invoices remain unconfirmed and are excluded.",
+      "percentage_change": null,
+      "settlement_date": "2026-07-15",
+      "target_category": "other_income"
+    }
+  ],
+  "message_69": [
+    {
+      "amount": null,
+      "confidence": 0.8,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Corroborates the failed attempt + scheduled retry already in the ledger.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_70": [
+    {
+      "amount": "49280",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "ZAR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Confirmed base salary; any commission mentioned is separately unconfirmed.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": null,
+      "confidence": 0.8,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Commission on open deals is pending approval; excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_71": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Prize not yet credited -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_72": [
+    {
+      "amount": "924",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "Only this specific confirmed invoice is counted; other submitted invoices remain unconfirmed and are excluded.",
+      "percentage_change": null,
+      "settlement_date": "2024-12-15",
+      "target_category": "other_income"
+    }
+  ],
+  "message_73": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": "2025-05-23",
+      "fact_type": "salary_change",
+      "note": "Payroll date amendment; amount unchanged.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_74": [
+    {
+      "amount": "1804",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": "2025-08-15",
+      "fact_type": "salary_change",
+      "note": "Confirms the amount/date of the next regular salary credit (edits the existing projection; not a new income source).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_75": [
+    {
+      "amount": null,
+      "confidence": 0.75,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Prize already settled and closed; corroborates the existing windfall ledger entry, and confirms no further payment follows.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_76": [
+    {
+      "amount": "1419",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "Only this specific confirmed invoice is counted; other submitted invoices remain unconfirmed and are excluded.",
+      "percentage_change": null,
+      "settlement_date": "2026-04-15",
+      "target_category": "other_income"
+    }
+  ],
+  "message_77": [
+    {
+      "amount": "164880",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_78": [
+    {
+      "amount": "35860",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "ZAR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Confirmed base salary; any commission mentioned is separately unconfirmed.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": null,
+      "confidence": 0.8,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Commission on open deals is pending approval; excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_79": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "investment_non_cash",
+      "note": "Unrealized valuation change; no cash generated, no forecast impact.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_80": [
+    {
+      "amount": "1815",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": "2024-12-15",
+      "fact_type": "salary_change",
+      "note": "Confirms the amount/date of the next regular salary credit (edits the existing projection; not a new income source).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_81": [
+    {
+      "amount": "2123",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2025-05-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_82": [
+    {
+      "amount": "33440",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "ZAR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Confirmed base salary; any commission mentioned is separately unconfirmed.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": null,
+      "confidence": 0.8,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Commission on open deals is pending approval; excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_83": [
+    {
+      "amount": "16720",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "ZAR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "Only this specific confirmed invoice is counted; other submitted invoices remain unconfirmed and are excluded.",
+      "percentage_change": null,
+      "settlement_date": "2025-08-15",
+      "target_category": "other_income"
+    }
+  ],
+  "message_84": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "salary_end",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_85": [
+    {
+      "amount": "627",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "New employer's first confirmed salary credit; establishes an ongoing monthly series from this date.",
+      "percentage_change": null,
+      "settlement_date": "2024-06-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_86": [
+    {
+      "amount": null,
+      "confidence": 0.7,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "merchant_final_amount",
+      "note": "Corroborates the event; the actual number comes from the paired image.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    },
+    {
+      "amount": "1296",
+      "confidence": 0.8,
+      "confirmed": true,
+      "currency": "USD",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "Separately confirmed salary credit embedded in this message.",
+      "percentage_change": null,
+      "settlement_date": "2026-09-15",
+      "target_category": "salary"
+    }
+  ],
+  "message_87": [
+    {
+      "amount": "148200",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "salary_reduction",
+      "note": "Reduction applies to the next payroll cycle only.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_88": [
+    {
+      "amount": null,
+      "confidence": 0.75,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Prize already settled and closed; corroborates the existing windfall ledger entry, and confirms no further payment follows.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_89": [
+    {
+      "amount": "1188",
+      "confidence": 0.9,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": "2026-07-15",
+      "fact_type": "salary_change",
+      "note": "",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_90": [
+    {
+      "amount": "759",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "salary_change",
+      "note": "Regular salary for the next payroll.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    },
+    {
+      "amount": "341.55",
+      "confidence": 0.8,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "One-time arrears adjustment added to the next salary payment.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_91": [
+    {
+      "amount": "176000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": "2025-05-15",
+      "fact_type": "salary_change",
+      "note": "Regular salary resuming; any newly-mentioned recurring expense with no stated amount is not modeled (no amount to extract).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_92": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Gig payout not yet closed -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_93": [
+    {
+      "amount": "15390000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "IDR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "Only this specific confirmed invoice is counted; other submitted invoices remain unconfirmed and are excluded.",
+      "percentage_change": null,
+      "settlement_date": "2025-08-15",
+      "target_category": "other_income"
+    }
+  ],
+  "message_94": [
+    {
+      "amount": null,
+      "confidence": 0.85,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Gig payout not yet closed -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_95": [
+    {
+      "amount": "748",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "EUR",
+      "effective_date": "2025-11-15",
+      "fact_type": "salary_change",
+      "note": "Confirms the amount/date of the next regular salary credit (edits the existing projection; not a new income source).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_96": [
+    {
+      "amount": "152000",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "INR",
+      "effective_date": null,
+      "fact_type": "confirmed_future_income",
+      "note": "Only this specific confirmed invoice is counted; other submitted invoices remain unconfirmed and are excluded.",
+      "percentage_change": null,
+      "settlement_date": "2026-07-15",
+      "target_category": "other_income"
+    }
+  ],
+  "message_97": [
+    {
+      "amount": "50160",
+      "confidence": 0.85,
+      "confirmed": true,
+      "currency": "ZAR",
+      "effective_date": "2024-09-15",
+      "fact_type": "salary_change",
+      "note": "Regular salary resuming; any newly-mentioned recurring expense with no stated amount is not modeled (no amount to extract).",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": "salary"
+    }
+  ],
+  "message_98": [
+    {
+      "amount": null,
+      "confidence": 0.9,
+      "confirmed": false,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "unconfirmed_income",
+      "note": "Bonus not yet approved -- excluded from forecast.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ],
+  "message_99": [
+    {
+      "amount": null,
+      "confidence": 0.75,
+      "confirmed": true,
+      "currency": null,
+      "effective_date": null,
+      "fact_type": "other_relevant_financial_fact",
+      "note": "Prize already settled and closed; corroborates the existing windfall ledger entry, and confirms no further payment follows.",
+      "percentage_change": null,
+      "settlement_date": null,
+      "target_category": null
+    }
+  ]
+}

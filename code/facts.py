@@ -1,0 +1,296 @@
+"""
+facts.py
+--------
+
+The structured-fact schema shared by message and image extraction, plus the
+deterministic logic that merges validated facts into the Phase 1 financial
+model. No fact-extraction code (message_extraction.py, vision_extraction.py)
+ever touches a balance, a projected cash flow, or a decision directly --
+everything funnels through the pure functions in this module, which are
+unit-testable independently of any LLM call.
+
+Fact types (fixed enum, exactly as specified for Phase 2B):
+    salary_change            confirmed change to ongoing salary (amount
+                              and/or effective date)
+    salary_end                employment/contract/gig ended -- stop
+                              projecting that income
+    salary_reduction          a temporary, approved reduction for the next
+                              pay cycle only
+    confirmed_future_income   a new confirmed credit not yet in the ledger
+                              (new job's first salary, an approved invoice
+                              payment, ...)
+    unconfirmed_income        a bonus/commission/payout/prize that is not
+                              yet approved or credited -- never spendable
+    refund_status              a refund/foreign-currency charge whose final
+                              amount is not yet settled
+    transfer_wash              a debit/credit pair that is just money moving
+                              between the user's own accounts
+    investment_non_cash        a portfolio valuation change -- no cash moved
+    event_amendment            amends a specific, already-known event (by
+                              related_event_id) or a whole recurring series
+                              (e.g. a lease renewal raising rent by X%)
+    event_cancellation         explicitly cancels a specific event
+    merchant_final_amount      a merchant/service confirms the final amount
+                              for an event (usually paired with an image)
+    other_relevant_financial_fact  informational; no ledger action
+
+Conflict-resolution precedence (Phase 2C, exact order from
+problem_statement.md):
+    1. an explicit cancellation/settlement/amendment
+    2. a newer record from the same source
+    3. a settled event over an estimate/forecast
+    4. the financially safer interpretation
+
+Nothing here ever lets a message override a settled transaction without
+sufficient evidence: only facts carrying either a `related_event_id` (a
+direct, dataset-supplied 1:1 link) or an unambiguous `target_category` scoped
+to one user (never a fuzzy amount-similarity match) are ever applied.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+from typing import Dict, List, Optional
+
+from events import CashFlow, UserFinancials, RecurringSeries, add_months
+
+FACT_TYPES = {
+    "salary_change", "salary_end", "salary_reduction", "confirmed_future_income",
+    "unconfirmed_income", "refund_status", "transfer_wash", "investment_non_cash",
+    "event_amendment", "event_cancellation", "merchant_final_amount",
+    "other_relevant_financial_fact",
+}
+
+# Fact types that can, in principle, change the deterministic forecast.
+# Everything else is informational/audit-trail only.
+ACTIONABLE_FACT_TYPES = {
+    "salary_change", "salary_end", "salary_reduction", "confirmed_future_income",
+    "event_amendment", "event_cancellation",
+}
+
+
+@dataclass(frozen=True)
+class MessageFact:
+    message_id: str
+    user_id: str
+    request_id: Optional[str]
+    related_event_id: Optional[str]
+    fact_type: str
+    amount: Optional[Decimal]
+    currency: Optional[str]
+    percentage_change: Optional[Decimal]
+    effective_date: Optional[date]
+    settlement_date: Optional[date]
+    target_category: Optional[str]
+    confirmed: bool
+    source_type: str
+    sent_at: str
+    confidence: float
+    note: str = ""
+
+    def __post_init__(self):
+        if self.fact_type not in FACT_TYPES:
+            raise ValueError(f"Unknown fact_type {self.fact_type!r}")
+
+
+def _sent_at_key(fact: MessageFact) -> str:
+    return fact.sent_at or ""
+
+
+def resolve_conflicts(facts: List[MessageFact]) -> List[MessageFact]:
+    """Apply the Phase 2C precedence order within each (user, scope) group,
+    where "scope" is the related_event_id if present, else the
+    target_category. Groups with no scope at all (nothing to conflict over)
+    pass through unchanged. Facts that are not "confirmed" never win over a
+    confirmed one in the same scope, regardless of recency."""
+    by_scope: Dict[tuple, List[MessageFact]] = {}
+    passthrough: List[MessageFact] = []
+    for f in facts:
+        scope = f.related_event_id or f.target_category
+        if not scope or f.fact_type not in ACTIONABLE_FACT_TYPES:
+            passthrough.append(f)
+            continue
+        by_scope.setdefault((f.user_id, scope), []).append(f)
+
+    resolved: List[MessageFact] = list(passthrough)
+    for _scope, group in by_scope.items():
+        if len(group) == 1:
+            resolved.append(group[0])
+            continue
+        # 1. explicit cancellation/amendment beats a same-scope non-amendment.
+        cancellations = [f for f in group if f.fact_type == "event_cancellation"]
+        if cancellations:
+            resolved.extend(sorted(cancellations, key=_sent_at_key)[-1:])
+            continue
+        # confirmed facts always outrank unconfirmed ones in the same scope.
+        confirmed = [f for f in group if f.confirmed]
+        pool = confirmed or group
+        # 2. newer record from the same source wins among what's left.
+        by_source: Dict[str, List[MessageFact]] = {}
+        for f in pool:
+            by_source.setdefault(f.source_type, []).append(f)
+        for _source, same_source in by_source.items():
+            resolved.append(sorted(same_source, key=_sent_at_key)[-1])
+    return resolved
+
+
+def apply_image_amount(event_amount_overrides: Dict[str, Decimal], event_id: str, amount: Decimal) -> None:
+    event_amount_overrides[event_id] = amount
+
+
+def apply_facts_to_flows(
+    facts: List[MessageFact],
+    future_flows: List[CashFlow],
+    regular_series: List[RecurringSeries],
+    request_date: date,
+    window_end: date,
+    home_currency: str,
+    fx,
+) -> List[CashFlow]:
+    """Post-process the already-projected cash flows and the ledger's future
+    flows according to the resolved, actionable facts. Returns a new list;
+    never mutates the inputs. Only facts with a resolvable scope
+    (related_event_id, or a target_category matched against this user's own
+    detected series) are ever applied."""
+    flows = list(future_flows)
+    facts = resolve_conflicts(facts)
+
+    series_by_category: Dict[str, RecurringSeries] = {}
+    for s in regular_series:
+        if s.direction == "credit":
+            series_by_category.setdefault(s.category, s)
+
+    for f in facts:
+        if f.fact_type == "event_cancellation" and f.related_event_id:
+            flows = [cf for cf in flows if cf.event_id != f.related_event_id]
+
+        elif f.fact_type == "salary_end":
+            category = f.target_category or "salary"
+            flows = [cf for cf in flows if not (cf.category == category and cf.source == "recurring_projection")]
+
+        elif f.fact_type == "salary_reduction" and f.amount is not None:
+            category = f.target_category or "salary"
+            reduced_home = fx.convert(f.amount, f.currency or home_currency, home_currency, request_date)
+            replaced_first = False
+            new_flows = []
+            for cf in sorted(flows, key=lambda c: c.flow_date):
+                if (not replaced_first and cf.category == category
+                        and cf.source == "recurring_projection" and cf.amount > 0
+                        and reduced_home < cf.amount):
+                    # A "reduction" fact must actually reduce the amount.
+                    # If the detected series (built from settled history) is
+                    # already at or below the stated figure -- e.g. a later
+                    # settled payslip already reflects a deeper cut than
+                    # this message describes -- the settled ledger wins per
+                    # Phase 2C precedence ("settled event over an estimate")
+                    # and this fact is a no-op rather than an accidental
+                    # increase.
+                    new_flows.append(CashFlow(
+                        flow_date=cf.flow_date, amount=reduced_home, category=cf.category,
+                        description=cf.description + " (reduced per message)", event_id=None,
+                        source="recurring_projection", flexibility=cf.flexibility,
+                        minimum_allowed_amount=cf.minimum_allowed_amount,
+                        original_amount=f.amount, original_currency=f.currency or home_currency,
+                        reference_event_id=cf.reference_event_id,
+                    ))
+                    replaced_first = True
+                else:
+                    new_flows.append(cf)
+            flows = new_flows
+
+        elif (f.fact_type == "salary_change" and f.amount is None and f.effective_date is not None):
+            # Date-only amendment ("your confirmed salary is now expected on
+            # DATE, replacing the date shown earlier"): this corrects the
+            # *date* of the very next occurrence, not the amount, and not
+            # every future occurrence -- only the single upcoming payment
+            # this message is about.
+            category = f.target_category or "salary"
+            upcoming = sorted(
+                [cf for cf in flows if cf.category == category and cf.source == "recurring_projection"
+                 and cf.amount > 0 and cf.flow_date > request_date],
+                key=lambda c: c.flow_date,
+            )
+            if upcoming and upcoming[0].flow_date != f.effective_date and request_date < f.effective_date <= window_end:
+                target = upcoming[0]
+                flows = [cf for cf in flows if cf is not target]
+                flows.append(CashFlow(
+                    flow_date=f.effective_date, amount=target.amount, category=target.category,
+                    description=target.description + " (date corrected per message)", event_id=None,
+                    source="recurring_projection", flexibility=target.flexibility,
+                    minimum_allowed_amount=target.minimum_allowed_amount,
+                    original_amount=target.original_amount, original_currency=target.original_currency,
+                    reference_event_id=target.reference_event_id,
+                ))
+
+        elif f.fact_type == "salary_change" and f.amount is not None:
+            category = f.target_category or "salary"
+            effective = f.effective_date or request_date
+            new_flows = []
+            for cf in flows:
+                if cf.category == category and cf.source == "recurring_projection" and cf.flow_date >= effective:
+                    new_amount = fx.convert(f.amount, f.currency or home_currency, home_currency, cf.flow_date)
+                    new_flows.append(CashFlow(
+                        flow_date=cf.flow_date, amount=new_amount, category=cf.category,
+                        description=cf.description + " (updated per message)", event_id=None,
+                        source="recurring_projection", flexibility=cf.flexibility,
+                        minimum_allowed_amount=cf.minimum_allowed_amount,
+                        original_amount=f.amount, original_currency=f.currency or home_currency,
+                        reference_event_id=cf.reference_event_id,
+                    ))
+                else:
+                    new_flows.append(cf)
+            flows = new_flows
+
+        elif f.fact_type == "confirmed_future_income" and f.amount is not None:
+            settle = f.settlement_date or f.effective_date
+            if settle is not None and request_date < settle <= window_end:
+                home_amount = fx.convert(f.amount, f.currency or home_currency, home_currency, settle)
+                flows.append(CashFlow(
+                    flow_date=settle, amount=home_amount,
+                    category=f.target_category or "salary",
+                    description=f"Confirmed future income (message {f.message_id})",
+                    event_id=None, source="recurring_projection", flexibility="fixed",
+                    minimum_allowed_amount=None, original_amount=f.amount,
+                    original_currency=f.currency or home_currency, reference_event_id=None,
+                ))
+                # A brand-new confirmed income source with no prior series
+                # continues monthly from this anchor (matches every "first
+                # salary" sample in the dataset, which is always monthly).
+                if (f.target_category or "salary") not in series_by_category:
+                    next_date = add_months(settle, 1)
+                    while next_date <= window_end:
+                        flows.append(CashFlow(
+                            flow_date=next_date, amount=home_amount,
+                            category=f.target_category or "salary",
+                            description=f"Confirmed future income, projected continuation (message {f.message_id})",
+                            event_id=None, source="recurring_projection", flexibility="fixed",
+                            minimum_allowed_amount=None, original_amount=f.amount,
+                            original_currency=f.currency or home_currency, reference_event_id=None,
+                        ))
+                        next_date = add_months(next_date, 1)
+
+        elif f.fact_type == "event_amendment" and f.percentage_change is not None and f.target_category:
+            effective = f.effective_date or request_date
+            factor = (Decimal(1) + f.percentage_change / Decimal(100))
+            new_flows = []
+            for cf in flows:
+                if cf.category == f.target_category and cf.flow_date >= effective and cf.amount < 0:
+                    new_flows.append(CashFlow(
+                        flow_date=cf.flow_date, amount=cf.amount * factor, category=cf.category,
+                        description=cf.description + " (amended per message)", event_id=cf.event_id,
+                        source=cf.source, flexibility=cf.flexibility,
+                        minimum_allowed_amount=cf.minimum_allowed_amount,
+                        original_amount=cf.original_amount, original_currency=cf.original_currency,
+                        reference_event_id=cf.reference_event_id,
+                    ))
+                else:
+                    new_flows.append(cf)
+            flows = new_flows
+
+        # unconfirmed_income, refund_status, transfer_wash (no
+        # related_event_id), investment_non_cash, merchant_final_amount,
+        # other_relevant_financial_fact: intentionally no ledger action.
+
+    return flows
