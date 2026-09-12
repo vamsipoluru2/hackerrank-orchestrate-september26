@@ -150,15 +150,10 @@ def add_months(d: date, months: int) -> date:
 # projected recurring series.
 _MAX_INTERVAL_RATIO_DEVIATION = Decimal("0.35")
 _MIN_OCCURRENCES_FOR_SERIES = 3
-# The fixed-interval fallback (unlike the exact-day-of-month path, which is
-# effectively chance-proof) is a looser statistical test on only 2 gaps when
-# occurrences are at the general minimum -- verified fleet-wide to let
-# through a meaningful number of coincidental variable-category matches (91
-# such series from 3-occurrence groups alone). Requiring one more occurrence
-# (3 gaps) sharply reduces the chance of a false positive and costs nothing
-# for genuine bill-like series, which always have well more than 4
-# occurrences in this dataset's ~6-month per-user history.
-_MIN_OCCURRENCES_FOR_FIXED_INTERVAL = 4
+# The fixed-interval fallback uses the same three-occurrence minimum as the
+# general recurrence detector. The 35% interval-deviation check still
+# rejects sequences whose two gaps are not sufficiently regular.
+_MIN_OCCURRENCES_FOR_FIXED_INTERVAL = 3
 
 
 @dataclass(frozen=True)

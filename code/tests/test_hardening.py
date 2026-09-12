@@ -210,6 +210,91 @@ class ProjectionDeduplicationTests(unittest.TestCase):
         self.assertEqual(row["earliest_date_for_full_payment"], "")
 
 
+class FixedIntervalThresholdTests(unittest.TestCase):
+    """Regression coverage for the 3-occurrence fixed-interval threshold."""
+
+    def test_two_occurrences_do_not_establish_fixed_interval_recurrence(self):
+        profile = _profile(user_id="user_threshold_two")
+        events = [
+            _event("event_two_1", profile.user_id, "groceries", "debit", Decimal("100"),
+                   date(2025, 1, 1), description="Market purchase"),
+            _event("event_two_2", profile.user_id, "groceries", "debit", Decimal("110"),
+                   date(2025, 1, 11), description="Market purchase"),
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2025, 2, 1))
+        financials = build_user_financials(
+            _dataset(profile, events, request), profile.user_id, FxConverter([]), request.request_date,
+        )
+        self.assertFalse(any(s.cadence == "fixed_interval" for s in financials.regular_series))
+
+    def test_three_sufficiently_regular_occurrences_establish_fixed_interval(self):
+        profile = _profile(user_id="user_threshold_three")
+        events = [
+            _event("event_three_1", profile.user_id, "groceries", "debit", Decimal("100"),
+                   date(2025, 1, 1), description="Market purchase"),
+            _event("event_three_2", profile.user_id, "groceries", "debit", Decimal("110"),
+                   date(2025, 1, 11), description="Market purchase"),
+            _event("event_three_3", profile.user_id, "groceries", "debit", Decimal("105"),
+                   date(2025, 1, 21), description="Market purchase"),
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2025, 2, 1))
+        financials = build_user_financials(
+            _dataset(profile, events, request), profile.user_id, FxConverter([]), request.request_date,
+        )
+        series = [s for s in financials.regular_series if s.category == "groceries"]
+        self.assertEqual(len(series), 1)
+        self.assertEqual(series[0].cadence, "fixed_interval")
+        self.assertEqual(series[0].interval_days, 10)
+
+    def test_future_occurrence_cannot_establish_recurrence_before_request_date(self):
+        profile = _profile(user_id="user_threshold_future")
+        events = [
+            _event("event_future_1", profile.user_id, "groceries", "debit", Decimal("100"),
+                   date(2025, 1, 1), description="Market purchase"),
+            _event("event_future_2", profile.user_id, "groceries", "debit", Decimal("110"),
+                   date(2025, 1, 11), description="Market purchase"),
+            _event("event_future_3", profile.user_id, "groceries", "debit", Decimal("105"),
+                   date(2025, 1, 21), description="Market purchase"),
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2025, 1, 15))
+        financials = build_user_financials(
+            _dataset(profile, events, request), profile.user_id, FxConverter([]), request.request_date,
+        )
+        self.assertFalse(any(s.cadence == "fixed_interval" for s in financials.regular_series))
+
+    def test_variable_category_three_occurrences_still_use_regularity_check(self):
+        profile = _profile(user_id="user_threshold_variable")
+        regular_events = [
+            _event("event_variable_1", profile.user_id, "dining", "debit", Decimal("100"),
+                   date(2025, 1, 1), description="Family dinner"),
+            _event("event_variable_2", profile.user_id, "dining", "debit", Decimal("120"),
+                   date(2025, 1, 11), description="Family dinner"),
+            _event("event_variable_3", profile.user_id, "dining", "debit", Decimal("110"),
+                   date(2025, 1, 21), description="Family dinner"),
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2025, 2, 1))
+        regular_financials = build_user_financials(
+            _dataset(profile, regular_events, request), profile.user_id, FxConverter([]), request.request_date,
+        )
+        self.assertEqual(
+            [s.cadence for s in regular_financials.regular_series if s.category == "dining"],
+            ["fixed_interval"],
+        )
+
+        irregular_events = [
+            _event("event_irregular_1", profile.user_id, "dining", "debit", Decimal("100"),
+                   date(2025, 1, 1), description="Family dinner"),
+            _event("event_irregular_2", profile.user_id, "dining", "debit", Decimal("120"),
+                   date(2025, 1, 10), description="Family dinner"),
+            _event("event_irregular_3", profile.user_id, "dining", "debit", Decimal("110"),
+                   date(2025, 1, 30), description="Family dinner"),
+        ]
+        irregular_financials = build_user_financials(
+            _dataset(profile, irregular_events, request), profile.user_id, FxConverter([]), request.request_date,
+        )
+        self.assertFalse(any(s.category == "dining" for s in irregular_financials.regular_series))
+
+
 # --------------------------------------------------------------------------- #
 # Item 1: partial-payment second leg must use the BASE earliest_date
 # --------------------------------------------------------------------------- #
