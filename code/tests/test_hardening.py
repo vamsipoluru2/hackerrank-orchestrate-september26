@@ -1038,5 +1038,342 @@ class SalaryLifecycleTests(unittest.TestCase):
                          "with no existing series for this category, resumption should continue monthly")
 
 
+# --------------------------------------------------------------------------- #
+# Phase 5A-hardening B1: a lifecycle-capped (terminated) series must not
+# block its own message-confirmed resumption from continuing monthly.
+# --------------------------------------------------------------------------- #
+
+class SalaryResumptionAfterTerminationTests(unittest.TestCase):
+
+    def _terminated_series_financials(self, profile, request, extra_events=()):
+        events = [
+            _event(f"event_pc{m}", profile.user_id, "salary", "credit", Decimal("2000"),
+                   date(2025, m, 15), currency=profile.home_currency, description="Payroll credit",
+                   event_type="income")
+            for m in (1, 2, 3)
+        ] + [
+            _event("event_final", profile.user_id, "salary", "credit", Decimal("2000"),
+                   date(2025, 4, 15), currency=profile.home_currency, description="Final employer payroll",
+                   event_type="income"),
+        ] + list(extra_events)
+        fx = FxConverter([])
+        fin = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
+        return fin, fx, events
+
+    def test_terminated_series_resumes_and_continues_monthly(self):
+        profile = _profile(user_id="user_resume1", home_currency="USD")
+        request = _request(user_id=profile.user_id, request_date=date(2025, 6, 1))
+        fin, fx, _events = self._terminated_series_financials(profile, request)
+        salary_series = [s for s in fin.regular_series if s.category == "salary"]
+        self.assertEqual(salary_series[0].lifecycle_cap_date, date(2025, 4, 15), "sanity: series is terminated")
+        window_end = window_end_for(request.request_date)
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        self.assertFalse(any(cf.category == "salary" for cf in projected), "sanity: nothing projects once capped")
+
+        fact = MessageFact(
+            message_id="message_resume", user_id=profile.user_id, request_id=None, related_event_id=None,
+            fact_type="salary_change", amount=Decimal("2100"), currency="USD", percentage_change=None,
+            effective_date=date(2025, 7, 15), settlement_date=None, target_category="salary",
+            confirmed=True, source_type="employer", sent_at="2025-06-15T00:00:00Z", confidence=0.9, note="",
+        )
+        after_facts = apply_facts_to_flows(
+            [fact], projected, fin.regular_series, request.request_date, window_end, profile.home_currency, fx,
+        )
+        salary_flows = sorted(cf.flow_date for cf in after_facts if cf.category == "salary")
+        self.assertEqual(salary_flows[0], date(2025, 7, 15))
+        self.assertGreater(len(salary_flows), 1,
+                            "a resumption after a terminated series must continue monthly, not stop at one payment")
+        self.assertEqual(salary_flows[1], date(2025, 8, 15))
+
+    def test_terminated_series_with_no_resume_message_remains_stopped(self):
+        profile = _profile(user_id="user_resume2", home_currency="USD")
+        request = _request(user_id=profile.user_id, request_date=date(2025, 6, 1))
+        fin, fx, _events = self._terminated_series_financials(profile, request)
+        window_end = window_end_for(request.request_date)
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        after_facts = apply_facts_to_flows(
+            [], projected, fin.regular_series, request.request_date, window_end, profile.home_currency, fx,
+        )
+        self.assertFalse(any(cf.category == "salary" for cf in after_facts),
+                          "with no resumption evidence at all, a terminated series must remain stopped")
+
+    def test_termination_and_unrelated_new_salary_are_not_merged(self):
+        """A genuinely different, unrelated new salary stream (a small side
+        income, clearly a different magnitude) that has already accumulated
+        its own regular series must not be conflated with a message resuming
+        the OLD terminated stream -- the new stream's own series already
+        covers the category, so the message only adds its one confirmed
+        anchor, never a duplicate, differently-sized continuation on top of
+        the real series. Kept deliberately SMALLER than the terminated
+        stream so it stays out of the dominant-series scope (see events.py's
+        "dominant series" guard against a rotating commission-style
+        component) -- this test is about non-merging, not about re-deriving
+        that separate, already-covered guard."""
+        profile = _profile(user_id="user_resume3", home_currency="USD")
+        request = _request(user_id=profile.user_id, request_date=date(2025, 11, 1))
+        unrelated_new_job = [
+            _event(f"event_newjob{m}", profile.user_id, "salary", "credit", Decimal("800"),
+                   date(2025, m, 20), currency="USD", description="New employer payroll", event_type="income")
+            for m in (7, 8, 9, 10)
+        ]
+        fin, fx, _events = self._terminated_series_financials(profile, request, extra_events=unrelated_new_job)
+        by_desc = {s.description: s for s in fin.regular_series if s.category == "salary"}
+        self.assertEqual(set(by_desc), {"Payroll credit", "New employer payroll"})
+        self.assertEqual(by_desc["Payroll credit"].lifecycle_cap_date, date(2025, 4, 15))
+        self.assertIsNone(by_desc["New employer payroll"].lifecycle_cap_date)
+
+        window_end = window_end_for(request.request_date)
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        new_job_flows = [cf for cf in projected if cf.category == "salary" and cf.description == "New employer payroll"]
+        self.assertTrue(new_job_flows, "the unrelated new stream must keep projecting on its own")
+
+        # Effective date deliberately does NOT coincide with the unrelated
+        # stream's own monthly date (the 20th) -- same-day collision between
+        # two independently-evidenced income events is a separate, already
+        # out-of-scope corner case; this test is specifically about not
+        # merging into (overwriting) the wrong series.
+        fact = MessageFact(
+            message_id="message_old_resume", user_id=profile.user_id, request_id=None, related_event_id=None,
+            fact_type="salary_change", amount=Decimal("2100"), currency="USD", percentage_change=None,
+            effective_date=date(2025, 11, 25), settlement_date=None, target_category="salary",
+            confirmed=True, source_type="employer", sent_at="2025-11-10T00:00:00Z", confidence=0.9, note="",
+        )
+        after_facts = apply_facts_to_flows(
+            [fact], projected, fin.regular_series, request.request_date, window_end, profile.home_currency, fx,
+        )
+        anchor_flows = [cf for cf in after_facts if cf.flow_date == date(2025, 11, 25) and cf.category == "salary"]
+        self.assertEqual(len(anchor_flows), 1, "the message's own confirmed anchor is still recorded")
+        self.assertEqual(anchor_flows[0].amount, Decimal("2100"),
+                          "the anchor must carry the message's own amount, not be silently dropped")
+        unrelated_flows = [cf for cf in after_facts if cf.description == "New employer payroll"]
+        self.assertTrue(unrelated_flows, "the real unrelated series must keep projecting untouched")
+        self.assertTrue(
+            all(cf.amount == Decimal("800") for cf in unrelated_flows),
+            "the unrelated stream's own flows must never be overwritten by a message about the OLD terminated stream",
+        )
+
+    def test_resume_with_no_existing_series_still_continues_monthly(self):
+        """Regression for the user_14-style case (no series at all, not just
+        a capped one): the refactor to check every series' cap date must not
+        break the plain 'no series yet' path."""
+        profile = _profile(user_id="user_resume4", home_currency="EUR")
+        events = [
+            _event("event_before1", profile.user_id, "salary", "credit", Decimal("2717"),
+                   date(2025, 3, 15), currency="EUR", description="Payroll before leave", event_type="income"),
+            _event("event_before2", profile.user_id, "salary", "credit", Decimal("2717"),
+                   date(2025, 4, 15), currency="EUR", description="Payroll before leave", event_type="income"),
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2025, 8, 4))
+        fx = FxConverter([])
+        fin = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
+        self.assertFalse(any(s.category == "salary" for s in fin.regular_series))
+        window_end = window_end_for(request.request_date)
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+
+        fact = MessageFact(
+            message_id="message_resume4", user_id=profile.user_id, request_id=None, related_event_id=None,
+            fact_type="salary_change", amount=Decimal("2717"), currency="EUR", percentage_change=None,
+            effective_date=date(2025, 8, 15), settlement_date=None, target_category="salary",
+            confirmed=True, source_type="employer", sent_at="2025-07-27T00:00:00Z", confidence=0.85, note="",
+        )
+        after_facts = apply_facts_to_flows(
+            [fact], projected, fin.regular_series, request.request_date, window_end, profile.home_currency, fx,
+        )
+        salary_dates = sorted(cf.flow_date for cf in after_facts if cf.category == "salary")
+        self.assertGreater(len(salary_dates), 1)
+        self.assertEqual(salary_dates[0], date(2025, 8, 15))
+
+    def test_capped_series_object_is_not_revived_by_resumption(self):
+        """The fix must not 'blindly revive every terminated series': the old
+        capped RecurringSeries object itself stays capped (its own cadence
+        loop still yields nothing) -- the resumption's continuation comes
+        entirely from facts.py's own message-driven flows, never from
+        mutating or reactivating the old series."""
+        profile = _profile(user_id="user_resume5", home_currency="USD")
+        request = _request(user_id=profile.user_id, request_date=date(2025, 6, 1))
+        fin, fx, _events = self._terminated_series_financials(profile, request)
+        old_series = next(s for s in fin.regular_series if s.category == "salary")
+        window_end = window_end_for(request.request_date)
+
+        fact = MessageFact(
+            message_id="message_resume5", user_id=profile.user_id, request_id=None, related_event_id=None,
+            fact_type="salary_change", amount=Decimal("2050"), currency="USD", percentage_change=None,
+            effective_date=date(2025, 7, 15), settlement_date=None, target_category="salary",
+            confirmed=True, source_type="employer", sent_at="2025-06-15T00:00:00Z", confidence=0.9, note="",
+        )
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        apply_facts_to_flows(
+            [fact], projected, fin.regular_series, request.request_date, window_end, profile.home_currency, fx,
+        )
+        # The series object itself is untouched (frozen dataclass -- this
+        # also just re-confirms the cap survives fact application).
+        self.assertEqual(old_series.lifecycle_cap_date, date(2025, 4, 15))
+        reprojected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        self.assertFalse(any(cf.category == "salary" for cf in reprojected),
+                          "the old series must still independently project nothing -- it was never revived")
+
+    def test_resume_with_foreign_currency(self):
+        profile = _profile(user_id="user_resume6", home_currency="INR")
+        request = _request(user_id=profile.user_id, request_date=date(2025, 6, 1))
+        events = [
+            _event(f"event_pc{m}", profile.user_id, "salary", "credit", Decimal("1000"),
+                   date(2025, m, 15), currency="USD", description="Payroll credit", event_type="income")
+            for m in (1, 2, 3)
+        ] + [
+            _event("event_final", profile.user_id, "salary", "credit", Decimal("1000"),
+                   date(2025, 4, 15), currency="USD", description="Final employer payroll", event_type="income"),
+        ]
+        from data_loader import ExchangeRate
+        fx = FxConverter([ExchangeRate(date(2025, 1, 1), "USD", "INR", Decimal("83"))])
+        fin = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
+        window_end = window_end_for(request.request_date)
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+
+        fact = MessageFact(
+            message_id="message_resume6", user_id=profile.user_id, request_id=None, related_event_id=None,
+            fact_type="salary_change", amount=Decimal("1050"), currency="USD", percentage_change=None,
+            effective_date=date(2025, 7, 15), settlement_date=None, target_category="salary",
+            confirmed=True, source_type="employer", sent_at="2025-06-15T00:00:00Z", confidence=0.9, note="",
+        )
+        after_facts = apply_facts_to_flows(
+            [fact], projected, fin.regular_series, request.request_date, window_end, profile.home_currency, fx,
+        )
+        salary_flows = sorted(cf.flow_date for cf in after_facts if cf.category == "salary")
+        self.assertGreater(len(salary_flows), 1, "foreign-currency resumption must also continue monthly")
+        first_flow = next(cf for cf in after_facts if cf.flow_date == date(2025, 7, 15))
+        self.assertEqual(first_flow.amount, Decimal("1050") * Decimal("83"), "converted at the resumption's own rate")
+
+    def test_resume_interacting_with_scheduled_future_salary_dedupes_once(self):
+        """The dataset's ordinary generic 'Next confirmed salary' scheduled
+        row can land on the exact date a message also confirms a resumption
+        -- B1's continuation and B2's dedup fix must compose so the payment
+        is counted exactly once, not twice."""
+        profile = _profile(user_id="user_resume7", home_currency="USD")
+        request = _request(user_id=profile.user_id, request_date=date(2025, 6, 1))
+        extra = [
+            _event("event_scheduled_same_day", profile.user_id, "salary", "credit", Decimal("2100"),
+                   date(2025, 7, 15), currency="USD", description="Next confirmed salary",
+                   status="scheduled", event_type="income"),
+        ]
+        fin, fx, events = self._terminated_series_financials(profile, request, extra_events=extra)
+        window_end = window_end_for(request.request_date)
+        ledger = [normalize_event(e, profile, fx) for e in events]
+        ledger = [cf for cf in ledger if cf is not None and request.request_date < cf.flow_date <= window_end]
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        future_flows = ledger + projected
+
+        fact = MessageFact(
+            message_id="message_resume7", user_id=profile.user_id, request_id=None, related_event_id=None,
+            fact_type="salary_change", amount=Decimal("2100"), currency="USD", percentage_change=None,
+            effective_date=date(2025, 7, 15), settlement_date=None, target_category="salary",
+            confirmed=True, source_type="employer", sent_at="2025-06-15T00:00:00Z", confidence=0.9, note="",
+        )
+        after_facts = apply_facts_to_flows(
+            [fact], future_flows, fin.regular_series, request.request_date, window_end, profile.home_currency, fx,
+        )
+        deduped = deduplicate_recurring_projections(after_facts, request.request_date, window_end)
+        on_jul15 = [cf for cf in deduped if cf.category == "salary" and cf.flow_date == date(2025, 7, 15)]
+        self.assertEqual(len(on_jul15), 1, "the same real payment must not be counted twice")
+        self.assertEqual(on_jul15[0].source, "ledger", "the real scheduled ledger row wins over the message estimate")
+
+
+# --------------------------------------------------------------------------- #
+# Phase 5A-hardening B2: a message-created future flow (no reference_event_id)
+# must still deduplicate against a real ledger flow on the exact same date,
+# category, and direction -- it was previously exempt from the check that
+# already applied to true recurring-series projections.
+# --------------------------------------------------------------------------- #
+
+class MessageFlowLedgerDeduplicationTests(unittest.TestCase):
+
+    def _dedupe(self, ledger_flow, message_flow):
+        return deduplicate_recurring_projections(
+            [ledger_flow, message_flow], date(2025, 1, 1), date(2025, 12, 31)
+        )
+
+    def test_message_created_salary_dedupes_against_same_date_scheduled_salary(self):
+        ledger = _flow(date(2025, 3, 15), Decimal("2100"), "salary", "ledger", event_id="event_scheduled")
+        message_flow = _flow(date(2025, 3, 15), Decimal("2100"), "salary", "recurring_projection",
+                              reference_event_id=None)
+        result = self._dedupe(ledger, message_flow)
+        self.assertEqual(result, [ledger])
+
+    def test_message_created_confirmed_income_dedupes_against_same_date_scheduled_credit(self):
+        ledger = _flow(date(2025, 5, 1), Decimal("1500"), "consulting", "ledger", event_id="event_invoice")
+        message_flow = _flow(date(2025, 5, 1), Decimal("1500"), "consulting", "recurring_projection",
+                              reference_event_id=None)
+        result = self._dedupe(ledger, message_flow)
+        self.assertEqual(result, [ledger])
+
+    def test_same_category_different_date_both_retained(self):
+        ledger = _flow(date(2025, 3, 15), Decimal("2100"), "salary", "ledger", event_id="event_scheduled")
+        message_flow = _flow(date(2025, 3, 20), Decimal("2100"), "salary", "recurring_projection",
+                              reference_event_id=None)
+        result = self._dedupe(ledger, message_flow)
+        self.assertEqual(set(result), {ledger, message_flow})
+
+    def test_same_date_different_category_both_retained(self):
+        ledger = _flow(date(2025, 3, 15), Decimal("-300"), "utilities", "ledger", event_id="event_bill")
+        message_flow = _flow(date(2025, 3, 15), Decimal("2100"), "salary", "recurring_projection",
+                              reference_event_id=None)
+        result = self._dedupe(ledger, message_flow)
+        self.assertEqual(set(result), {ledger, message_flow})
+
+    def test_same_date_different_direction_both_retained(self):
+        ledger = _flow(date(2025, 3, 15), Decimal("2100"), "salary", "ledger", event_id="event_scheduled")
+        message_flow = _flow(date(2025, 3, 15), Decimal("-2100"), "salary", "recurring_projection",
+                              reference_event_id=None)
+        result = self._dedupe(ledger, message_flow)
+        self.assertEqual(set(result), {ledger, message_flow})
+
+    def test_two_genuinely_distinct_same_day_obligations_both_retained(self):
+        """A real recurring-series projection (rent, debit) and a message-
+        created confirmed income (salary, credit) happen to land on the same
+        calendar day -- distinct by category and direction, so both must
+        survive dedup untouched."""
+        series_projection = _flow(date(2025, 3, 15), Decimal("-1200"), "rent", "recurring_projection",
+                                   reference_event_id="event_rent_history")
+        message_flow = _flow(date(2025, 3, 15), Decimal("2100"), "salary", "recurring_projection",
+                              reference_event_id=None)
+        result = deduplicate_recurring_projections(
+            [series_projection, message_flow], date(2025, 1, 1), date(2025, 12, 31)
+        )
+        self.assertEqual(set(result), {series_projection, message_flow})
+
+    def test_salary_end_message_and_ledger_termination_together_leave_no_duplicate_state(self):
+        """Combining events.py's structural cap (a real terminal ledger
+        event) with a message-based salary_end fact for the same category
+        must not crash or produce duplicate/corrupted flows -- both signal
+        the same ending, and the result must simply have no salary income."""
+        profile = _profile(user_id="user_double_end", home_currency="USD")
+        events = [
+            _event(f"event_pc{m}", profile.user_id, "salary", "credit", Decimal("2000"),
+                   date(2025, m, 15), currency="USD", description="Payroll credit", event_type="income")
+            for m in (1, 2, 3)
+        ] + [
+            _event("event_final", profile.user_id, "salary", "credit", Decimal("2000"),
+                   date(2025, 4, 15), currency="USD", description="Final employer payroll", event_type="income"),
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2025, 6, 1))
+        fx = FxConverter([])
+        fin = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
+        window_end = window_end_for(request.request_date)
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        self.assertFalse(any(cf.category == "salary" for cf in projected), "sanity: already capped structurally")
+
+        fact = MessageFact(
+            message_id="message_end_too", user_id=profile.user_id, request_id=None, related_event_id=None,
+            fact_type="salary_end", amount=None, currency=None, percentage_change=None,
+            effective_date=None, settlement_date=None, target_category="salary", confirmed=True,
+            source_type="employer", sent_at="2025-04-16T00:00:00Z", confidence=0.95, note="",
+        )
+        after_facts = apply_facts_to_flows(
+            [fact], projected, fin.regular_series, request.request_date, window_end, profile.home_currency, fx,
+        )
+        deduped = deduplicate_recurring_projections(after_facts, request.request_date, window_end)
+        self.assertFalse(any(cf.category == "salary" for cf in deduped),
+                          "both signals agree the stream ended -- no salary income, no duplicate/corrupt rows")
+
+
 if __name__ == "__main__":
     unittest.main()

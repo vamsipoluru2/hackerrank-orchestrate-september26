@@ -649,8 +649,23 @@ def deduplicate_recurring_projections(
     Historical settled flows cannot suppress a projection because only flows
     strictly after ``window_start`` and through ``window_end`` participate in
     the ledger key set. Ledger flows are never removed or compared to each
-    other. ``reference_event_id`` distinguishes a true recurring projection
-    from a message-added future fact that happens to use the same source label.
+    other.
+
+    Phase 5A-hardening (B2): this also collapses a message-added future flow
+    (facts.py's ``confirmed_future_income`` / ``salary_change`` resumption,
+    which set ``reference_event_id=None`` since they have no series anchor)
+    against a real ledger flow landing on the exact same date, category, and
+    direction -- the same evidence a message confirms is, by construction,
+    the same real-world payment a scheduled/pending ledger row already
+    represents, so counting both would double the income. An earlier version
+    of this function only ever applied this check to a true series
+    projection (``reference_event_id is not None``), silently letting a
+    message-created flow double-count against a same-day ledger row. The key
+    is still exact date + category + direction only, with no amount or
+    description comparison and no tolerance window, so a genuinely distinct
+    same-day obligation (a different category, or the opposite direction) is
+    never touched, and two real ledger flows are never compared to each
+    other.
     """
     ledger_keys = set()
     for cf in future_flows:
@@ -667,7 +682,6 @@ def deduplicate_recurring_projections(
     for cf in future_flows:
         is_recurring_projection = (
             cf.source == "recurring_projection"
-            and cf.reference_event_id is not None
             and window_start < cf.flow_date <= window_end
         )
         direction = "credit" if cf.amount > 0 else "debit" if cf.amount < 0 else None

@@ -65,6 +65,29 @@ with no message at all -- lives in events.py's `_lifecycle_cap_date`; the
 two are independent fixes for the two directions of the same underlying gap
 (a description change marking a real lifecycle boundary that exact-text
 grouping cannot see on its own).
+
+Interaction hardening (Phase 5A-hardening)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+B1 -- a terminated (lifecycle-capped) series must not block its own
+message-confirmed resumption from continuing monthly. The "does an existing
+series already cover this category going forward" check used by both
+`salary_change`'s fallback and `confirmed_future_income` originally asked
+only "does *any* series for this category exist" -- but a series that is
+lifecycle-capped at or before the resumption date has, by construction,
+already stopped projecting anything past that point (see events.py's
+`project_recurring_cashflows`), so its mere existence must not be read as
+"this category's future is already covered." `_dominant_active_series` below
+identifies the user's single DOMINANT series for this category (mirroring
+events.py's own dominance convention) and only counts it when it is not
+capped by the date in question. This only ever makes the fix MORE willing to
+create a continuation, never less -- a dominant series that genuinely is
+still active (uncapped, or capped after the point in question) still
+suppresses the redundant continuation exactly as before. Scoping to the
+DOMINANT series specifically (rather than "any series in this category")
+also prevents a message about the primary stream from being matched against,
+and silently overwriting, an unrelated smaller coexisting income series --
+see `_dominant_active_series`'s own docstring ("do not merge unrelated
+salaries").
 """
 
 from __future__ import annotations
@@ -160,6 +183,35 @@ def apply_image_amount(event_amount_overrides: Dict[str, Decimal], event_id: str
     event_amount_overrides[event_id] = amount
 
 
+def _dominant_active_series(
+    regular_series: List[RecurringSeries], category: str, from_date: date
+) -> Optional[RecurringSeries]:
+    """The user's single DOMINANT (largest typical_amount) credit series for
+    ``category`` -- mirroring events.py's own dominance convention
+    (`build_user_financials`'s "dominant series" guard, the one series
+    eligible for lifecycle capping in the first place) -- but only if that
+    dominant series is still active as of ``from_date`` (its
+    `lifecycle_cap_date` is None or after ``from_date``); returns None
+    otherwise, including when the category has no series at all.
+
+    Deliberately does NOT fall back to some smaller, merely-still-active
+    series when the dominant one is capped: a user's primary salary ending
+    means there is no unambiguous "the salary" left to update or continue,
+    even if a smaller, unrelated side-income series happens to still be
+    active in the same category. A category-only match (ignoring dominance)
+    would otherwise silently rewrite that unrelated stream's own flows when
+    a message about the terminated primary stream arrives -- see the module
+    docstring's "Interaction hardening" section (B1, "do not merge unrelated
+    salaries")."""
+    candidates = [s for s in regular_series if s.category == category and s.direction == "credit"]
+    if not candidates:
+        return None
+    dominant = max(candidates, key=lambda s: s.typical_amount)
+    if dominant.lifecycle_cap_date is not None and dominant.lifecycle_cap_date <= from_date:
+        return None
+    return dominant
+
+
 def apply_facts_to_flows(
     facts: List[MessageFact],
     future_flows: List[CashFlow],
@@ -176,11 +228,6 @@ def apply_facts_to_flows(
     detected series) are ever applied."""
     flows = list(future_flows)
     facts = resolve_conflicts(facts)
-
-    series_by_category: Dict[str, RecurringSeries] = {}
-    for s in regular_series:
-        if s.direction == "credit":
-            series_by_category.setdefault(s.category, s)
 
     for f in facts:
         if f.fact_type == "event_cancellation" and f.related_event_id:
@@ -247,10 +294,21 @@ def apply_facts_to_flows(
         elif f.fact_type == "salary_change" and f.amount is not None:
             category = f.target_category or "salary"
             effective = f.effective_date or request_date
+            # Scope the update to the single DOMINANT active series' own
+            # description, not the whole category: a category-only match
+            # would silently rewrite an unrelated, coexisting smaller income
+            # stream's flows too (see `_dominant_active_series` and the
+            # module docstring's "do not merge unrelated salaries"). When no
+            # active series exists at all (e.g. the terminated case this
+            # message is resuming), there is nothing of this user's own to
+            # match against, so the loop below updates nothing and falls
+            # through to the creation path.
+            target_series = _dominant_active_series(regular_series, category, effective)
             new_flows = []
             updated_any = False
             for cf in flows:
-                if cf.category == category and cf.source == "recurring_projection" and cf.flow_date >= effective:
+                if (cf.category == category and cf.source == "recurring_projection" and cf.flow_date >= effective
+                        and target_series is not None and cf.description == target_series.description):
                     new_amount = fx.convert(f.amount, f.currency or home_currency, home_currency, cf.flow_date)
                     new_flows.append(CashFlow(
                         flow_date=cf.flow_date, amount=new_amount, category=cf.category,
@@ -283,7 +341,7 @@ def apply_facts_to_flows(
                     minimum_allowed_amount=None, original_amount=f.amount,
                     original_currency=f.currency or home_currency, reference_event_id=None,
                 ))
-                if category not in series_by_category:
+                if _dominant_active_series(regular_series, category, effective) is None:
                     next_date = add_months(effective, 1)
                     while next_date <= window_end:
                         flows.append(CashFlow(
@@ -307,10 +365,13 @@ def apply_facts_to_flows(
                     minimum_allowed_amount=None, original_amount=f.amount,
                     original_currency=f.currency or home_currency, reference_event_id=None,
                 ))
-                # A brand-new confirmed income source with no prior series
-                # continues monthly from this anchor (matches every "first
-                # salary" sample in the dataset, which is always monthly).
-                if (f.target_category or "salary") not in series_by_category:
+                # A brand-new confirmed income source with no prior ACTIVE
+                # dominant series continues monthly from this anchor
+                # (matches every "first salary" sample in the dataset, which
+                # is always monthly). A dominant series that is
+                # lifecycle-capped by ``settle`` does not count as covering
+                # it -- see `_dominant_active_series` (B1).
+                if _dominant_active_series(regular_series, f.target_category or "salary", settle) is None:
                     next_date = add_months(settle, 1)
                     while next_date <= window_end:
                         flows.append(CashFlow(
