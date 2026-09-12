@@ -42,7 +42,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import vision_extraction
 from data_loader import Dataset, PaymentOption, Profile, Request, load_dataset
-from events import UserFinancials, build_user_financials, project_recurring_cashflows
+from events import (
+    UserFinancials,
+    build_user_financials,
+    deduplicate_recurring_projections,
+    project_recurring_cashflows,
+)
 from explain import generate_explanation
 from facts import apply_facts_to_flows
 from fx import FxConverter
@@ -415,6 +420,13 @@ def decide_for_request(
     future_flows = apply_facts_to_flows(
         message_facts, future_flows, financials.regular_series,
         request.request_date, window_end, profile.home_currency, fx,
+    )
+    # A scheduled/pending ledger row can already represent the next occurrence
+    # of a detected recurring series, even when its description differs. Keep
+    # the real future ledger flow and suppress only the matching recurring
+    # projection by exact date, category, and debit/credit direction.
+    future_flows = deduplicate_recurring_projections(
+        future_flows, request.request_date, window_end,
     )
 
     timeline = build_timeline(

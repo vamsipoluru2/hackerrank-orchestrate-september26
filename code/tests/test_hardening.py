@@ -22,11 +22,24 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from data_loader import Dataset, Event, ImageRef, PaymentOption, Profile, Request
-from events import build_user_financials, project_recurring_cashflows, normalize_event
+from data_loader import Dataset, Event, ImageRef, PaymentOption, Profile, Request, load_dataset
+from events import (
+    CashFlow,
+    build_user_financials,
+    deduplicate_recurring_projections,
+    project_recurring_cashflows,
+    normalize_event,
+)
 from facts import apply_facts_to_flows
 from fx import FxConverter
-from main import decide_for_request, fmt_amount_safe_to_pay, quantize_money, validate_row, RowValidationError
+from main import (
+    decide_for_request,
+    fmt_amount_safe_to_pay,
+    quantize_money,
+    resolve_blank_amounts,
+    validate_row,
+    RowValidationError,
+)
 from plans import generate_candidate_plans, choose_best_plan, _apply_changes_to_future_flows, SpendingChange
 from simulate import build_timeline, window_end_for, amount_safe_to_pay, earliest_date_for_full_payment
 
@@ -79,6 +92,122 @@ def _dataset(profile, events, request, payment_options=None) -> Dataset:
         images_by_event={}, images_by_request={},
         requests=[request], requests_by_id={request.request_id: request}, dataset_dir=None,
     )
+
+
+def _flow(flow_date, amount, category, source, event_id=None, reference_event_id=None):
+    return CashFlow(
+        flow_date=flow_date,
+        amount=amount,
+        category=category,
+        description=category,
+        event_id=event_id,
+        source=source,
+        flexibility="fixed",
+        minimum_allowed_amount=None,
+        original_amount=abs(amount),
+        original_currency="USD",
+        reference_event_id=reference_event_id,
+    )
+
+
+class ProjectionDeduplicationTests(unittest.TestCase):
+    """Only exact future ledger/projection counterparts are collapsed."""
+
+    window_start = date(2025, 1, 1)
+    window_end = date(2025, 4, 1)
+
+    def dedup(self, *flows):
+        return deduplicate_recurring_projections(
+            list(flows), self.window_start, self.window_end,
+        )
+
+    def test_scheduled_salary_overlap_keeps_real_ledger_flow(self):
+        ledger = _flow(date(2025, 2, 15), Decimal("2000"), "salary", "ledger", "event_salary")
+        projection = _flow(
+            date(2025, 2, 15), Decimal("2000"), "salary", "recurring_projection",
+            reference_event_id="event_salary_history",
+        )
+        self.assertEqual(self.dedup(ledger, projection), [ledger])
+
+    def test_scheduled_expense_overlap_keeps_real_ledger_flow(self):
+        ledger = _flow(date(2025, 2, 15), Decimal("-300"), "utilities", "ledger", "event_bill")
+        projection = _flow(
+            date(2025, 2, 15), Decimal("-250"), "utilities", "recurring_projection",
+            reference_event_id="event_bill_history",
+        )
+        self.assertEqual(self.dedup(ledger, projection), [ledger])
+
+    def test_same_category_different_date_is_not_suppressed(self):
+        ledger = _flow(date(2025, 2, 15), Decimal("-300"), "utilities", "ledger", "event_bill")
+        projection = _flow(
+            date(2025, 2, 16), Decimal("-300"), "utilities", "recurring_projection",
+            reference_event_id="event_bill_history",
+        )
+        self.assertEqual(self.dedup(ledger, projection), [ledger, projection])
+
+    def test_same_date_different_category_is_not_suppressed(self):
+        ledger = _flow(date(2025, 2, 15), Decimal("-300"), "utilities", "ledger", "event_bill")
+        projection = _flow(
+            date(2025, 2, 15), Decimal("-300"), "rent", "recurring_projection",
+            reference_event_id="event_rent_history",
+        )
+        self.assertEqual(self.dedup(ledger, projection), [ledger, projection])
+
+    def test_same_date_different_direction_is_not_suppressed(self):
+        ledger = _flow(date(2025, 2, 15), Decimal("300"), "salary", "ledger", "event_salary")
+        projection = _flow(
+            date(2025, 2, 15), Decimal("-300"), "salary", "recurring_projection",
+            reference_event_id="event_salary_history",
+        )
+        self.assertEqual(self.dedup(ledger, projection), [ledger, projection])
+
+    def test_five_day_offset_event_is_not_suppressed(self):
+        ledger = _flow(date(2025, 2, 20), Decimal("-300"), "utilities", "ledger", "event_bill")
+        projection = _flow(
+            date(2025, 2, 15), Decimal("-300"), "utilities", "recurring_projection",
+            reference_event_id="event_bill_history",
+        )
+        self.assertEqual(self.dedup(ledger, projection), [ledger, projection])
+
+    def test_historical_settled_event_does_not_suppress_future_projection(self):
+        historical = _flow(date(2024, 12, 15), Decimal("2000"), "salary", "ledger", "event_old")
+        projection = _flow(
+            date(2025, 2, 15), Decimal("2000"), "salary", "recurring_projection",
+            reference_event_id="event_old",
+        )
+        self.assertEqual(self.dedup(historical, projection), [historical, projection])
+
+    def test_domestic_salary_projection_deduplicates(self):
+        ledger = _flow(date(2025, 2, 15), Decimal("50000"), "salary", "ledger", "event_domestic")
+        projection = _flow(
+            date(2025, 2, 15), Decimal("50000"), "salary", "recurring_projection",
+            reference_event_id="event_domestic_history",
+        )
+        result = self.dedup(ledger, projection)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0].event_id, "event_domestic")
+
+    def test_foreign_salary_projection_deduplicates_after_conversion(self):
+        # Deduplication operates on normalized home-currency CashFlows, so it
+        # is intentionally currency-agnostic once FX conversion has occurred.
+        ledger = _flow(date(2025, 2, 15), Decimal("83000"), "salary", "ledger", "event_foreign")
+        projection = _flow(
+            date(2025, 2, 15), Decimal("83000"), "salary", "recurring_projection",
+            reference_event_id="event_foreign_history",
+        )
+        self.assertEqual(self.dedup(ledger, projection), [ledger])
+
+    def test_request_25_no_longer_double_counts_next_salary(self):
+        repo_root = Path(__file__).resolve().parents[2]
+        dataset = load_dataset(repo_root / "dataset", requests_filename="sample_requests.csv")
+        request = dataset.requests_by_id["request_25"]
+        fx = FxConverter(dataset.exchange_rates)
+        resolve_blank_amounts(dataset, repo_root / "dataset" / "media" / "images")
+        row = decide_for_request(dataset, fx, request, {})
+        self.assertEqual(row["affordability_status"], "not_affordable")
+        self.assertEqual(row["recommended_payment_method"], "not_recommended")
+        self.assertEqual(row["payment_plan"], "none")
+        self.assertEqual(row["earliest_date_for_full_payment"], "")
 
 
 # --------------------------------------------------------------------------- #

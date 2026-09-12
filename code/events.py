@@ -125,7 +125,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 from statistics import median
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from data_loader import Dataset, Event, Profile
 from fx import FxConverter
@@ -446,3 +446,48 @@ def project_recurring_cashflows(
     # this remains easy to revisit with a better-calibrated model later.
 
     return out
+
+
+def deduplicate_recurring_projections(
+    future_flows: Sequence[CashFlow],
+    window_start: date,
+    window_end: date,
+) -> List[CashFlow]:
+    """Remove only recurring projections represented by a real future ledger flow.
+
+    A projected occurrence is suppressed when, and only when, a real ledger
+    cashflow in the request's forecast window has the same date, category, and
+    debit/credit direction. The comparison intentionally ignores amount and
+    description: a confirmed ledger occurrence is authoritative even when its
+    amount differs from the historical estimate used by the projection.
+
+    Historical settled flows cannot suppress a projection because only flows
+    strictly after ``window_start`` and through ``window_end`` participate in
+    the ledger key set. Ledger flows are never removed or compared to each
+    other. ``reference_event_id`` distinguishes a true recurring projection
+    from a message-added future fact that happens to use the same source label.
+    """
+    ledger_keys = set()
+    for cf in future_flows:
+        if (
+            cf.source == "ledger"
+            and cf.event_id is not None
+            and window_start < cf.flow_date <= window_end
+        ):
+            direction = "credit" if cf.amount > 0 else "debit" if cf.amount < 0 else None
+            if direction is not None:
+                ledger_keys.add((cf.flow_date, cf.category, direction))
+
+    deduplicated: List[CashFlow] = []
+    for cf in future_flows:
+        is_recurring_projection = (
+            cf.source == "recurring_projection"
+            and cf.reference_event_id is not None
+            and window_start < cf.flow_date <= window_end
+        )
+        direction = "credit" if cf.amount > 0 else "debit" if cf.amount < 0 else None
+        if is_recurring_projection and direction is not None:
+            if (cf.flow_date, cf.category, direction) in ledger_keys:
+                continue
+        deduplicated.append(cf)
+    return deduplicated
