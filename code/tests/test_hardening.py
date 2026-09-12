@@ -30,7 +30,7 @@ from events import (
     project_recurring_cashflows,
     normalize_event,
 )
-from facts import apply_facts_to_flows
+from facts import MessageFact, apply_facts_to_flows
 from fx import FxConverter
 from main import (
     decide_for_request,
@@ -706,6 +706,336 @@ class MoneyPrecisionTests(unittest.TestCase):
         requested = Decimal("50.00")
         result = fmt_amount_safe_to_pay(Decimal("500"), requested)
         self.assertEqual(result, requested)
+
+
+# --------------------------------------------------------------------------- #
+# Phase 5A: salary lifecycle boundaries (termination / resumption under a
+# changed description, purely structural -- no description-text matching)
+# --------------------------------------------------------------------------- #
+
+class SalaryLifecycleTests(unittest.TestCase):
+
+    def test_terminal_event_with_new_description_caps_projection(self):
+        profile = _profile(user_id="user_terminal", home_currency="ZAR")
+        events = [
+            _event(f"event_pc{m}", profile.user_id, "salary", "credit", Decimal("5000"),
+                   date(2025, m, 15), currency="ZAR", description="Payroll credit", event_type="income")
+            for m in (6, 7, 8, 9)
+        ] + [
+            _event("event_final", profile.user_id, "salary", "credit", Decimal("5000"),
+                   date(2025, 10, 15), currency="ZAR", description="Final employer payroll", event_type="income"),
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2025, 11, 6))
+        fx = FxConverter([])
+        fin = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
+        salary_series = [s for s in fin.regular_series if s.category == "salary"]
+        self.assertEqual(len(salary_series), 1)
+        self.assertEqual(salary_series[0].lifecycle_cap_date, date(2025, 10, 15))
+        window_end = window_end_for(request.request_date)
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        self.assertEqual([cf for cf in projected if cf.category == "salary"], [],
+                          "no phantom salary should be projected once a terminal event caps the series")
+
+    def test_description_renamed_without_losing_or_doubling_income(self):
+        """A payroll line is relabeled (not ended): the old description caps
+        exactly at the rename point, and once the new description accumulates
+        enough evidence of its own, it forms its own series and projection
+        continues under the new identity -- never zero, never doubled."""
+        profile = _profile(user_id="user_renamed", home_currency="ZAR")
+        old_events = [
+            _event(f"event_old{m}", profile.user_id, "salary", "credit", Decimal("5000"),
+                   date(2025, m, 15), currency="ZAR", description="Payroll credit", event_type="income")
+            for m in (6, 7, 8, 9)
+        ]
+        new_events = [
+            _event(f"event_new{m}", profile.user_id, "salary", "credit", Decimal("5000"),
+                   date(2025, m, 15), currency="ZAR", description="Salary payment", event_type="income")
+            for m in (10, 11, 12)
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2026, 1, 5))
+        fx = FxConverter([])
+        fin = build_user_financials(
+            _dataset(profile, old_events + new_events, request), profile.user_id, fx, request.request_date,
+        )
+        salary_series = {s.description: s for s in fin.regular_series if s.category == "salary"}
+        self.assertEqual(set(salary_series), {"Payroll credit", "Salary payment"})
+        self.assertEqual(salary_series["Payroll credit"].lifecycle_cap_date, date(2025, 10, 15))
+        self.assertIsNone(salary_series["Salary payment"].lifecycle_cap_date)
+
+        window_end = window_end_for(request.request_date)
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        salary_flows = [cf for cf in projected if cf.category == "salary"]
+        salary_dates = sorted(cf.flow_date for cf in salary_flows)
+        self.assertEqual(len(salary_dates), len(set(salary_dates)), "no date should be projected twice")
+        self.assertTrue(salary_dates, "the renamed stream must keep projecting under its new description")
+        self.assertTrue(all(cf.description == "Salary payment" for cf in salary_flows))
+
+    def test_unrelated_income_stream_does_not_cap_the_series(self):
+        profile = _profile(user_id="user_two_streams", home_currency="USD")
+        events = [
+            _event(f"event_pc{m}", profile.user_id, "salary", "credit", Decimal("5000"),
+                   date(2025, m, 15), currency="USD", description="Payroll credit", event_type="income")
+            for m in (6, 7, 8, 9)
+        ] + [
+            # A much smaller, differently-described credit in the same
+            # category+direction -- a side gig, not the same job relabeled.
+            _event("event_gig", profile.user_id, "salary", "credit", Decimal("60"),
+                   date(2025, 9, 20), currency="USD", description="Freelance payout", event_type="income"),
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2025, 10, 1))
+        fx = FxConverter([])
+        fin = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
+        salary_series = [s for s in fin.regular_series if s.description == "Payroll credit"]
+        self.assertEqual(len(salary_series), 1)
+        self.assertIsNone(salary_series[0].lifecycle_cap_date,
+                           "an unrelated, differently-sized income stream must never cap an established series")
+
+    def test_termination_before_request_date_prevents_future_projection(self):
+        profile = _profile(user_id="user_term_past", home_currency="USD")
+        events = [
+            _event(f"event_pc{m}", profile.user_id, "salary", "credit", Decimal("2000"),
+                   date(2025, m, 15), currency="USD", description="Payroll credit", event_type="income")
+            for m in (1, 2, 3)
+        ] + [
+            _event("event_final", profile.user_id, "salary", "credit", Decimal("2000"),
+                   date(2025, 4, 15), currency="USD", description="Final employer payroll", event_type="income"),
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2025, 6, 1))
+        fx = FxConverter([])
+        fin = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
+        window_end = window_end_for(request.request_date)
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        self.assertEqual([cf for cf in projected if cf.category == "salary"], [])
+
+    def test_termination_after_request_date_stops_projection_at_the_correct_point(self):
+        """The terminal event settles shortly BEFORE request_date (unlike
+        test_termination_before_request_date_prevents_future_projection,
+        where it is months in the past) -- the request arrives right on the
+        heels of the termination. Projection into the forecast window (which
+        necessarily starts after request_date) must still stop at exactly
+        that point, with nothing generated at all."""
+        profile = _profile(user_id="user_term_recent", home_currency="USD")
+        events = [
+            _event(f"event_pc{m}", profile.user_id, "salary", "credit", Decimal("2000"),
+                   date(2025, m, 15), currency="USD", description="Payroll credit", event_type="income")
+            for m in (1, 2, 3)
+        ] + [
+            # Settles exactly on the series' own predicted next date, five
+            # days before the request -- a termination discovered "just in
+            # time" rather than months ago.
+            _event("event_final", profile.user_id, "salary", "credit", Decimal("2000"),
+                   date(2025, 4, 15), currency="USD", description="Final employer payroll", event_type="income"),
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2025, 4, 20))
+        fx = FxConverter([])
+        fin = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
+        salary_series = [s for s in fin.regular_series if s.category == "salary"]
+        self.assertEqual(salary_series[0].lifecycle_cap_date, date(2025, 4, 15))
+        window_end = window_end_for(request.request_date)
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        self.assertEqual([cf for cf in projected if cf.category == "salary"], [])
+
+    def test_same_period_restatement_does_not_cap(self):
+        """A settled, differently-described, same-magnitude entry shortly
+        AFTER the last occurrence but NOT on the series' predicted next
+        date (e.g. a same-month adjustment/13th-month-style restatement,
+        16 days after the regular payslip) is not a lifecycle boundary --
+        only an anchor landing exactly on the predicted next date is."""
+        profile = _profile(user_id="user_restatement", home_currency="IDR")
+        events = [
+            _event(f"event_pc{m}", profile.user_id, "salary", "credit", Decimal("4365000"),
+                   date(2019, m, 15), currency="IDR", description="Payroll credit", event_type="income")
+            for m in (4, 5, 6, 7, 8)
+        ] + [
+            _event("event_restatement", profile.user_id, "salary", "credit", Decimal("4365000"),
+                   date(2019, 8, 31), currency="IDR", description="August 2019 net salary",
+                   event_type="income"),
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2019, 9, 3))
+        fx = FxConverter([])
+        fin = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
+        salary_series = [s for s in fin.regular_series if s.description == "Payroll credit"]
+        self.assertEqual(len(salary_series), 1)
+        self.assertIsNone(salary_series[0].lifecycle_cap_date)
+        window_end = window_end_for(request.request_date)
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        self.assertIn(date(2019, 9, 15), [cf.flow_date for cf in projected if cf.category == "salary"])
+
+    def test_on_cadence_scheduled_next_payment_does_not_cap(self):
+        """The dataset's own real, common pattern: a scheduled "next
+        confirmed salary" row uses a different, generic description but
+        lands exactly on the series' predicted next date. This must never
+        be read as a lifecycle boundary -- an earlier version of this fix
+        wrongly capped every user with this ordinary pattern."""
+        profile = _profile(user_id="user_next_confirmed", home_currency="INR")
+        events = [
+            _event(f"event_pc{m}", profile.user_id, "salary", "credit", Decimal("206000"),
+                   date(2025, m, 15), currency="INR", description="Payroll credit", event_type="income")
+            for m in (12,)
+        ] + [
+            _event("event_pc_jan", profile.user_id, "salary", "credit", Decimal("206000"),
+                   date(2026, 1, 15), currency="INR", description="Payroll credit", event_type="income"),
+            _event("event_pc_feb", profile.user_id, "salary", "credit", Decimal("206000"),
+                   date(2026, 2, 15), currency="INR", description="Payroll credit", event_type="income"),
+        ] + [
+            _event("event_next_confirmed", profile.user_id, "salary", "credit", Decimal("206000"),
+                   date(2026, 3, 15), currency="INR", description="Next confirmed salary",
+                   status="scheduled", event_type="income"),
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2026, 3, 1))
+        fx = FxConverter([])
+        fin = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
+        salary_series = [s for s in fin.regular_series if s.category == "salary"]
+        self.assertEqual(len(salary_series), 1)
+        self.assertIsNone(salary_series[0].lifecycle_cap_date)
+        window_end = window_end_for(request.request_date)
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        salary_dates = sorted(cf.flow_date for cf in projected if cf.category == "salary")
+        self.assertIn(date(2026, 4, 15), salary_dates, "projection must continue past the scheduled next payment")
+
+    def test_scheduled_same_description_renewal_still_deduplicates(self):
+        """A normal scheduled next occurrence (same description) must never
+        be treated as a lifecycle boundary, and the existing dedup fix must
+        still collapse it against the projection exactly once."""
+        profile = _profile(user_id="user_normal_schedule", home_currency="USD")
+        events = [
+            _event(f"event_pc{m}", profile.user_id, "salary", "credit", Decimal("2000"),
+                   date(2025, m, 15), currency="USD", description="Payroll credit", event_type="income")
+            for m in (1, 2, 3)
+        ] + [
+            _event("event_scheduled_next", profile.user_id, "salary", "credit", Decimal("2000"),
+                   date(2025, 4, 15), currency="USD", description="Payroll credit",
+                   status="scheduled", event_type="income"),
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2025, 4, 1))
+        fx = FxConverter([])
+        fin = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
+        salary_series = [s for s in fin.regular_series if s.category == "salary"]
+        self.assertIsNone(salary_series[0].lifecycle_cap_date)
+        window_end = window_end_for(request.request_date)
+        ledger = [normalize_event(e, profile, fx) for e in events]
+        ledger = [cf for cf in ledger if cf is not None and request.request_date < cf.flow_date <= window_end]
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        combined = deduplicate_recurring_projections(ledger + projected, request.request_date, window_end)
+        salary_on_apr15 = [cf for cf in combined if cf.category == "salary" and cf.flow_date == date(2025, 4, 15)]
+        self.assertEqual(len(salary_on_apr15), 1)
+
+    def test_foreign_currency_termination_capped_without_special_casing(self):
+        profile = _profile(user_id="user_foreign_term", home_currency="INR")
+        events = [
+            _event(f"event_pc{m}", profile.user_id, "salary", "credit", Decimal("1000"),
+                   date(2025, m, 15), currency="USD", description="Payroll credit", event_type="income")
+            for m in (6, 7, 8, 9)
+        ] + [
+            _event("event_final", profile.user_id, "salary", "credit", Decimal("1000"),
+                   date(2025, 10, 15), currency="USD", description="Final employer payroll", event_type="income"),
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2025, 11, 6))
+        from data_loader import ExchangeRate
+        fx = FxConverter([ExchangeRate(date(2025, 1, 1), "USD", "INR", Decimal("83"))])
+        fin = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
+        salary_series = [s for s in fin.regular_series if s.category == "salary"]
+        self.assertEqual(salary_series[0].lifecycle_cap_date, date(2025, 10, 15))
+        window_end = window_end_for(request.request_date)
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        self.assertEqual([cf for cf in projected if cf.category == "salary"], [])
+
+    def test_confirmed_termination_via_message_fact_still_works(self):
+        """Regression: the existing message-based salary_end path (Phase 2)
+        is unaffected by the new structural cap mechanism."""
+        profile = _profile(user_id="user_msg_end", home_currency="USD")
+        events = [
+            _event(f"event_pc{m}", profile.user_id, "salary", "credit", Decimal("2000"),
+                   date(2025, m, 15), currency="USD", description="Payroll credit", event_type="income")
+            for m in (1, 2, 3)
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2025, 4, 1))
+        fx = FxConverter([])
+        fin = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
+        window_end = window_end_for(request.request_date)
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        self.assertTrue(any(cf.category == "salary" for cf in projected), "sanity: normally projects forward")
+
+        fact = MessageFact(
+            message_id="message_end", user_id=profile.user_id, request_id=None, related_event_id=None,
+            fact_type="salary_end", amount=None, currency=None, percentage_change=None,
+            effective_date=None, settlement_date=None, target_category="salary", confirmed=True,
+            source_type="employer", sent_at="2025-03-20T00:00:00Z", confidence=0.9, note="",
+        )
+        after_facts = apply_facts_to_flows(
+            [fact], projected, fin.regular_series, request.request_date, window_end,
+            profile.home_currency, fx,
+        )
+        self.assertFalse(any(cf.category == "salary" for cf in after_facts))
+
+    def test_ambiguous_wording_does_not_terminate_a_series(self):
+        """A non-actionable fact (the existing catch-all for unclear wording)
+        must never affect the forecast."""
+        profile = _profile(user_id="user_ambiguous", home_currency="USD")
+        events = [
+            _event(f"event_pc{m}", profile.user_id, "salary", "credit", Decimal("2000"),
+                   date(2025, m, 15), currency="USD", description="Payroll credit", event_type="income")
+            for m in (1, 2, 3)
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2025, 4, 1))
+        fx = FxConverter([])
+        fin = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
+        window_end = window_end_for(request.request_date)
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+
+        fact = MessageFact(
+            message_id="message_vague", user_id=profile.user_id, request_id=None, related_event_id=None,
+            fact_type="other_relevant_financial_fact", amount=None, currency=None, percentage_change=None,
+            effective_date=None, settlement_date=None, target_category="salary", confirmed=False,
+            source_type="employer", sent_at="2025-03-20T00:00:00Z", confidence=0.4,
+            note="Vague mention of 'some changes coming' -- not actionable.",
+        )
+        after_facts = apply_facts_to_flows(
+            [fact], projected, fin.regular_series, request.request_date, window_end,
+            profile.home_currency, fx,
+        )
+        self.assertEqual(after_facts, projected)
+
+    def test_interrupted_salary_resumes_via_message_fact(self):
+        """Mirrors request_14: a real gap (leave) breaks BOTH description
+        groups below the detection minimum, but a validated salary_change
+        fact confirming resumption (amount + date) must re-establish
+        projection -- the facts.py half of the fix, independent of the
+        structural cap in events.py."""
+        profile = _profile(user_id="user_leave", home_currency="EUR")
+        events = [
+            _event("event_before1", profile.user_id, "salary", "credit", Decimal("2717"),
+                   date(2025, 3, 15), currency="EUR", description="Payroll before leave", event_type="income"),
+            _event("event_before2", profile.user_id, "salary", "credit", Decimal("2717"),
+                   date(2025, 4, 15), currency="EUR", description="Payroll before leave", event_type="income"),
+            _event("event_after1", profile.user_id, "salary", "credit", Decimal("2717"),
+                   date(2025, 7, 15), currency="EUR", description="Payroll after returning from leave",
+                   event_type="income"),
+        ]
+        request = _request(user_id=profile.user_id, request_date=date(2025, 8, 4))
+        fx = FxConverter([])
+        fin = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
+        self.assertFalse(any(s.category == "salary" for s in fin.regular_series),
+                          "sanity: neither description alone reaches the detection minimum")
+        window_end = window_end_for(request.request_date)
+        projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)
+        self.assertFalse(any(cf.category == "salary" for cf in projected), "sanity: no income projected yet")
+
+        fact = MessageFact(
+            message_id="message_resume", user_id=profile.user_id, request_id=None, related_event_id=None,
+            fact_type="salary_change", amount=Decimal("2717"), currency="EUR", percentage_change=None,
+            effective_date=date(2025, 8, 15), settlement_date=None, target_category="salary",
+            confirmed=True, source_type="employer", sent_at="2025-07-27T00:00:00Z", confidence=0.85, note="",
+        )
+        after_facts = apply_facts_to_flows(
+            [fact], projected, fin.regular_series, request.request_date, window_end,
+            profile.home_currency, fx,
+        )
+        salary_flows = [cf for cf in after_facts if cf.category == "salary"]
+        self.assertTrue(salary_flows, "a confirmed resumption must create a real future income flow")
+        self.assertIn(date(2025, 8, 15), [cf.flow_date for cf in salary_flows])
+        self.assertTrue(any(cf.flow_date > date(2025, 8, 15) for cf in salary_flows),
+                         "with no existing series for this category, resumption should continue monthly")
 
 
 if __name__ == "__main__":

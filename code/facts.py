@@ -45,6 +45,26 @@ Nothing here ever lets a message override a settled transaction without
 sufficient evidence: only facts carrying either a `related_event_id` (a
 direct, dataset-supplied 1:1 link) or an unambiguous `target_category` scoped
 to one user (never a fuzzy amount-similarity match) are ever applied.
+
+Salary lifecycle boundaries (Phase 5A)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+``salary_change`` originally only ever updated an *existing* projected
+occurrence (found by category among already-projected flows). That silently
+did nothing when a recently-interrupted income stream (a real gap in settled
+history -- e.g. an unpaid-leave period) had not yet accumulated enough
+occurrences under its post-interruption description to be detected as a
+regular series at all (see events.py's `_detect_regular_series`): there was
+no projected occurrence left to update. `salary_change` now falls back to
+creating the confirmed occurrence (and, absent an existing series for that
+category, projecting its own monthly continuation) exactly the way
+`confirmed_future_income` already does below -- a message confirming a
+stream resumes is functionally the same evidence whether or not the ledger
+alone had already re-established the pattern. The structural counterpart --
+detecting that an established series has *ended*, purely from the ledger,
+with no message at all -- lives in events.py's `_lifecycle_cap_date`; the
+two are independent fixes for the two directions of the same underlying gap
+(a description change marking a real lifecycle boundary that exact-text
+grouping cannot see on its own).
 """
 
 from __future__ import annotations
@@ -228,6 +248,7 @@ def apply_facts_to_flows(
             category = f.target_category or "salary"
             effective = f.effective_date or request_date
             new_flows = []
+            updated_any = False
             for cf in flows:
                 if cf.category == category and cf.source == "recurring_projection" and cf.flow_date >= effective:
                     new_amount = fx.convert(f.amount, f.currency or home_currency, home_currency, cf.flow_date)
@@ -239,9 +260,40 @@ def apply_facts_to_flows(
                         original_amount=f.amount, original_currency=f.currency or home_currency,
                         reference_event_id=cf.reference_event_id,
                     ))
+                    updated_any = True
                 else:
                     new_flows.append(cf)
             flows = new_flows
+            if not updated_any and request_date < effective <= window_end:
+                # No existing projected occurrence of this category to
+                # update -- e.g. a recently-interrupted income stream (a
+                # real gap in settled history, not yet 3 occurrences under
+                # its new description -- see events.py's "Salary lifecycle
+                # boundaries") that this message now confirms is resuming.
+                # Mirrors confirmed_future_income's own-anchor continuation
+                # immediately below: create the confirmed occurrence, and,
+                # if no regular series already covers this category,
+                # continue it monthly like every other "first payment of a
+                # confirmed stream" case in this dataset.
+                home_amount = fx.convert(f.amount, f.currency or home_currency, home_currency, effective)
+                flows.append(CashFlow(
+                    flow_date=effective, amount=home_amount, category=category,
+                    description=f"Salary resuming per message ({f.message_id})",
+                    event_id=None, source="recurring_projection", flexibility="fixed",
+                    minimum_allowed_amount=None, original_amount=f.amount,
+                    original_currency=f.currency or home_currency, reference_event_id=None,
+                ))
+                if category not in series_by_category:
+                    next_date = add_months(effective, 1)
+                    while next_date <= window_end:
+                        flows.append(CashFlow(
+                            flow_date=next_date, amount=home_amount, category=category,
+                            description=f"Salary resuming, projected continuation (message {f.message_id})",
+                            event_id=None, source="recurring_projection", flexibility="fixed",
+                            minimum_allowed_amount=None, original_amount=f.amount,
+                            original_currency=f.currency or home_currency, reference_event_id=None,
+                        ))
+                        next_date = add_months(next_date, 1)
 
         elif f.fact_type == "confirmed_future_income" and f.amount is not None:
             settle = f.settlement_date or f.effective_date

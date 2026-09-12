@@ -116,12 +116,50 @@ transaction that only settled after an earlier request's own
 request_date must never be allowed to retroactively manufacture a
 recurring pattern (or change a balance-affecting fact) for that earlier
 request. See ``code/tests/test_request_date_leakage.py``.
+
+Salary lifecycle boundaries (Phase 5A)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+A recurring series is grouped strictly by ``(category, description)``.
+Verified empirically (Phase 5 forensic analysis) against real employment
+lifecycle events in this dataset: a job ending or resuming is recorded as
+a real ledger row, in the same category and direction as the ongoing
+series, but under a *different* description than the established one (a
+final settlement, a first payment after resuming) -- the series' own
+grouping never sees it, so an ended stream keeps being extrapolated
+indefinitely, and a resumed stream can fail to re-establish itself if too
+few occurrences have accumulated under the new wording.
+
+This module does not attempt to classify *why* a description changed --
+that would require exactly the kind of free-text pattern matching this
+module deliberately avoids (a change here, a message elsewhere, could be
+phrased in unlimited ways; see facts.py for the one place messages are
+allowed to speak plainly, via a fixed, validated fact schema). Instead it
+treats a later, differently-described, plausibly-same-magnitude event in
+the same category and direction as evidence that the OLD, established
+pattern should not be extrapolated past that point -- the "financially
+safer interpretation" problem_statement.md's conflict-resolution rules
+call for when a conflict cannot otherwise be resolved. See
+``_lifecycle_cap_date``. This only ever makes a series MORE conservative
+(stops projecting sooner); it never invents projections that were not
+already there. A message-confirmed resumption (``salary_change`` /
+``confirmed_future_income`` in facts.py) is applied afterward and can
+reinstate income the structured ledger alone could not -- see facts.py's
+own docstring for that half of the fix.
+
+An event whose amount deviates too far from the series' own typical
+amount is treated as an unrelated income stream (a second job, a side
+gig) and never caps the series -- otherwise an unrelated concurrent
+credit in the same category would falsely look like the end of an
+established one. The tolerance reuses this module's existing 35%
+interval-deviation band, chosen for the same reason: consistent with the
+one regularity threshold already used everywhere else in this file,
+not a new arbitrary number picked to fit any particular sample.
 """
 
 from __future__ import annotations
 
 import calendar
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from statistics import median
@@ -154,6 +192,13 @@ _MIN_OCCURRENCES_FOR_SERIES = 3
 # general recurrence detector. The 35% interval-deviation check still
 # rejects sequences whose two gaps are not sufficiently regular.
 _MIN_OCCURRENCES_FOR_FIXED_INTERVAL = 3
+# Reuses the interval-deviation tolerance's value for a conceptually
+# different check: how far a later, differently-described event's amount
+# may deviate from a series' typical_amount before it is treated as an
+# unrelated income stream rather than the same stream continuing under new
+# wording. See _lifecycle_cap_date and the module docstring's "Salary
+# lifecycle boundaries" section.
+_LIFECYCLE_AMOUNT_TOLERANCE = Decimal("0.35")
 
 
 @dataclass(frozen=True)
@@ -187,6 +232,7 @@ class RecurringSeries:
     currency: str
     flexibility: str
     minimum_allowed_amount: Optional[Decimal]
+    lifecycle_cap_date: Optional[date] = None  # see _lifecycle_cap_date
 
 
 @dataclass
@@ -334,6 +380,126 @@ def _detect_regular_series(
     return series
 
 
+# Scoped narrowly to the one category where a single, ongoing employer
+# relationship per direction is a safe structural assumption. Deliberately
+# does not include gig/freelance-style income categories yet (see
+# problem_statement.md's "Do NOT add a gig-income recurrence rule yet").
+_LIFECYCLE_CATEGORIES = {"salary"}
+
+
+def _next_cadence_date_on_or_after(series: RecurringSeries, target: date) -> date:
+    """The series' own next predicted occurrence date on or after ``target``,
+    stepping forward from its last_occurrence_date at its own cadence."""
+    if series.cadence == "monthly_day_of_month":
+        d = add_months(series.last_occurrence_date, 1)
+        step = lambda x: add_months(x, 1)
+    else:
+        d = series.last_occurrence_date + timedelta(days=series.interval_days)
+        step = lambda x, _n=series.interval_days: x + timedelta(days=_n)
+    while d < target:
+        d = step(d)
+    return d
+
+
+def _lifecycle_cap_date(
+    series: RecurringSeries, all_events: List[Event], as_of_date: date
+) -> Optional[date]:
+    """Earliest date, if any, past which ``series`` must not be projected.
+
+    See the module docstring's "Salary lifecycle boundaries" section. Scoped
+    to ``_LIFECYCLE_CATEGORIES`` only (salary): a coincidentally similar
+    amount in a high-frequency variable category (groceries, transport, ...)
+    is common by chance and must never be read as a lifecycle boundary --
+    this mechanism is specifically about the one-employer-relationship-per-
+    stream structure of income, not a general "any category can end"
+    heuristic (see Phase 5's forensic findings on why variable-spending
+    behavior must not be touched here).
+
+    Looks only at SETTLED events (any other status is excluded -- see
+    below), in the same category and direction as ``series``, excludes
+    anything that already belongs to the series' own description group, and
+    keeps only ones dated after the series' own last_occurrence_date, in the
+    same currency, whose amount is within the lifecycle tolerance of the
+    series' typical_amount (otherwise it is a plausibly-unrelated income
+    stream, not the same one relabeled) AND whose date lands exactly on the
+    series' own predicted next-occurrence cadence.
+
+    Both conditions were verified empirically against real cases in this
+    dataset and are each load-bearing:
+
+    - Requiring the anchor to be SETTLED (never scheduled/pending) matters
+      because a scheduled, differently-described event in this dataset is
+      always the ordinary "next confirmed payment, generically labeled"
+      pattern (see the scheduled/projection deduplication fix) -- never a
+      genuine ending. Treating a scheduled anchor as a lifecycle boundary
+      would wrongly cap the large majority of users who simply have their
+      next real paycheck already present in the ledger under a generic
+      description.
+    - Requiring the anchor to land exactly on-cadence matters because a
+      settled, differently-described, same-magnitude event can also be an
+      unrelated same-period restatement or correction (e.g. a
+      "13th-month"/adjustment entry a few days after the regular payslip,
+      not the next month's payment at all) -- this dataset contains exactly
+      that shape of event, which must not be confused with a genuine final
+      payment landing where the next regular payment was due.
+    - Requiring the anchor's description to be genuinely NEW (never used
+      before the established series' own last occurrence) matters because
+      this dataset also contains users paid across several concurrently
+      rotating income labels (multiple gig-platform payout names, a
+      base-plus-commission structure) -- a description that already
+      existed earlier is one of those co-existing labels, not a successor,
+      and must not be read as ending anything.
+
+    Request-date awareness (see the module docstring): a settled event only
+    ever becomes knowable once it has actually settled, so a settled
+    candidate dated after ``as_of_date`` is never used -- exactly the same
+    boundary ``_detect_regular_series`` already enforces for detecting a
+    series in the first place.
+    """
+    if series.category not in _LIFECYCLE_CATEGORIES:
+        return None
+    if series.typical_amount == 0:
+        return None
+    candidates: List[date] = []
+    for e in all_events:
+        if e.status != "settled":
+            continue
+        if e.category != series.category or e.direction != series.direction:
+            continue
+        if e.description == series.description:
+            continue
+        if e.event_date > as_of_date:
+            continue
+        if e.amount is None or e.currency != series.currency:
+            continue
+        if e.event_date <= series.last_occurrence_date:
+            continue
+        if e.event_date != _next_cadence_date_on_or_after(series, e.event_date):
+            continue
+        deviation = abs(e.amount - series.typical_amount) / series.typical_amount
+        if deviation > _LIFECYCLE_AMOUNT_TOLERANCE:
+            continue
+        # A genuine successor description (a final settlement, a new
+        # employer) never appeared before the established series' own last
+        # occurrence -- it is new precisely because it marks what comes
+        # after. A description that ALREADY existed earlier, concurrently
+        # with the established series, is instead one of several
+        # co-existing, rotating income labels (multiple gig-platform payout
+        # names, a base-plus-commission structure) rather than a successor
+        # -- exactly the "gig income" shape this fix must not touch (see
+        # problem_statement.md's deferred gig-income recurrence rule).
+        already_existed_concurrently = any(
+            o.description == e.description and o.category == series.category
+            and o.direction == series.direction and o.status == "settled"
+            and o.event_date < series.last_occurrence_date
+            for o in all_events
+        )
+        if already_existed_concurrently:
+            continue
+        candidates.append(e.event_date)
+    return min(candidates) if candidates else None
+
+
 def build_user_financials(
     dataset: Dataset, user_id: str, fx: FxConverter, as_of_date: date
 ) -> UserFinancials:
@@ -356,6 +522,28 @@ def build_user_financials(
 
     settled = [e for e in events if e.status == "settled" and e.amount is not None]
     regular_series = _detect_regular_series(user_id, settled, as_of_date)
+    # Lifecycle capping only ever applies to a user's DOMINANT salary-category
+    # series (the largest typical_amount among their currently-established
+    # ones) -- "Confirmed problem 1/2" concerns THE salary, i.e. the primary
+    # employment income, not a smaller, secondary variable component riding
+    # alongside it (this dataset consistently pairs a stable "Base salary"
+    # with a separately-labelled, rotating commission line -- exactly the
+    # deferred "gig income" shape this fix must not touch). A tie (e.g. the
+    # same job continuing under a new, equally-sized description) still
+    # allows capping on both sides of the tie.
+    lifecycle_candidates = [s for s in regular_series if s.category in _LIFECYCLE_CATEGORIES]
+    dominant_amount = max((s.typical_amount for s in lifecycle_candidates), default=None)
+    regular_series = [
+        replace(
+            s,
+            lifecycle_cap_date=(
+                _lifecycle_cap_date(s, events, as_of_date)
+                if s.category in _LIFECYCLE_CATEGORIES and s.typical_amount == dominant_amount
+                else None
+            ),
+        )
+        for s in regular_series
+    ]
 
     # Categories whose spend is genuinely covered by a detected regular
     # series are not double-reserved here.
@@ -410,6 +598,8 @@ def project_recurring_cashflows(
         while next_date <= window_start:
             next_date = step(next_date)
         while next_date <= window_end:
+            if s.lifecycle_cap_date is not None and next_date > s.lifecycle_cap_date:
+                break
             home_amount = fx.convert(s.typical_amount, s.currency, profile.home_currency, next_date)
             signed = home_amount if s.direction == "credit" else -home_amount
             out.append(
