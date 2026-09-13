@@ -25,6 +25,7 @@ or:
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from datetime import date
 from decimal import Decimal
@@ -36,11 +37,35 @@ from data_loader import Dataset, Event, Message, Profile, Request
 from facts import apply_facts_to_flows, resolve_conflicts
 from fx import FxConverter
 from main import decide_for_request
+import message_extraction
 from message_extraction import get_message_facts
 from vision_extraction import resolve_currency, ImageFact
 from events import CashFlow
 
 _next_id = [0]
+
+# This file's tests call the real get_message_facts() against synthetic,
+# throwaway messages -- without redirecting message_extraction.CACHE_PATH,
+# every test run would write those synthetic message_ids into the real,
+# git-tracked code/cache/message_facts.json (the dataset's own pre-cached
+# extractions), leaving the working tree dirty after every `unittest`
+# invocation with no effect on any real request. Redirecting the module-
+# level CACHE_PATH for the lifetime of this test module keeps the synthetic
+# cache reads/writes fully isolated; the real dataset cache is untouched.
+_real_cache_path = message_extraction.CACHE_PATH
+_temp_cache_dir = None
+
+
+def setUpModule():
+    global _temp_cache_dir
+    _temp_cache_dir = tempfile.TemporaryDirectory()
+    message_extraction.CACHE_PATH = Path(_temp_cache_dir.name) / "message_facts.json"
+
+
+def tearDownModule():
+    message_extraction.CACHE_PATH = _real_cache_path
+    if _temp_cache_dir is not None:
+        _temp_cache_dir.cleanup()
 
 
 def make_message(
