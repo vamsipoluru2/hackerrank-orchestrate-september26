@@ -15,6 +15,7 @@ or:
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from datetime import date
 from decimal import Decimal
@@ -37,6 +38,7 @@ from main import (
     fmt_amount_safe_to_pay,
     quantize_money,
     resolve_blank_amounts,
+    run,
     validate_row,
     RowValidationError,
 )
@@ -1373,6 +1375,21 @@ class MessageFlowLedgerDeduplicationTests(unittest.TestCase):
         deduped = deduplicate_recurring_projections(after_facts, request.request_date, window_end)
         self.assertFalse(any(cf.category == "salary" for cf in deduped),
                           "both signals agree the stream ended -- no salary income, no duplicate/corrupt rows")
+
+
+class OutputSerializationTests(unittest.TestCase):
+    """The production CSV writer must use stable LF line endings."""
+
+    def test_generated_output_uses_lf_line_endings(self):
+        repo_root = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            output_path = Path(tmpdir) / "sample_output.csv"
+            run(repo_root / "dataset", "sample_requests.csv", output_path)
+            raw = output_path.read_bytes()
+
+        self.assertNotIn(b"\r", raw)
+        self.assertEqual(raw.count(b"\n"), 26)  # header plus 25 sample rows
+        self.assertTrue(raw.endswith(b"\n"))
 
 
 if __name__ == "__main__":
