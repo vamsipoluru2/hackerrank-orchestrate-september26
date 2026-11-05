@@ -1,0 +1,6 @@
+# Opt-in host access for a backend running locally; preserves the base services.
+# docker compose -f product/compose.yaml -f product/compose.local.yaml up -d db
+services:
+  db:
+    ports:
+      - "127.0.0.1:5432:5432"

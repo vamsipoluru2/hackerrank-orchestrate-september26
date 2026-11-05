@@ -1,0 +1,151 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
+import ts from 'typescript'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+
+// Run the actual TS helpers/components with the already installed compiler and Node's test runner.
+const require = createRequire(import.meta.url)
+function moduleUrl(file, replacements = {}) {
+  let code = ts.transpileModule(readFileSync(new URL(file, import.meta.url), 'utf8'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText
+  for (const [specifier, target] of Object.entries(replacements)) code = code.replaceAll(`from "${specifier}"`, `from "${target}"`).replaceAll(`from '${specifier}'`, `from '${target}'`)
+  return `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
+}
+const helpersUrl = moduleUrl('../src/financialFacts.ts')
+const facts = await import(helpersUrl)
+const { api } = await import(moduleUrl('../src/api.ts', { './financialFacts': helpersUrl }))
+const forecastUrl = moduleUrl('../src/ForecastDecisions.tsx', {
+  './financialFacts': helpersUrl, react: pathToFileURL(require.resolve('react')).href,
+  'react/jsx-runtime': pathToFileURL(require.resolve('react/jsx-runtime')).href,
+})
+const { ForecastResult, ForecastFailure } = await import(forecastUrl)
+const { default: Panel, RecordEditor, SnapshotReadiness } = await import(moduleUrl('../src/FinancialFactsPanel.tsx', {
+  './ForecastDecisions': forecastUrl,
+  './financialFacts': helpersUrl, react: pathToFileURL(require.resolve('react')).href,
+  'react/jsx-runtime': pathToFileURL(require.resolve('react/jsx-runtime')).href,
+}))
+test('forecast results render all three financial statuses, exact money, dates and historical assumptions', () => {
+  for (const affordability_status of ['affordable_now', 'affordable_later', 'not_affordable']) {
+    const summary = { id: 'synthetic', evaluatedAt: '2026-10-20T10:00:00Z', contractVersion: '1.0', engineVersion: 'structured-v1.1.0',
+      purchase: { item_name: 'Synthetic forecast', requested_amount: '9007199254740993.01', request_date: '2026-10-20', desired_completion_date: '2026-11-20' },
+      result: { forecast_end_date: '2027-01-18', limitations: ['full_payment_only'], warnings: ['same_day_debits_before_credits'],
+        decision: { currency: 'INR', amount_safe_to_pay: '12345.67', affordability_status, earliest_date_for_full_payment: affordability_status === 'not_affordable' ? null : '2026-10-21', completes_by_deadline: affordability_status !== 'not_affordable', decision_explanation: 'Synthetic explanation.' } } }
+    const html = renderToStaticMarkup(React.createElement(ForecastResult, { summary }))
+    assert.match(html, /HISTORICAL SNAPSHOT/); assert.match(html, /not continuously current/); assert.match(html, /12,345.67/)
+    assert.match(html.replaceAll(',', ''), /9007199254740993\.01/); assert.match(html, /Synthetic explanation/); assert.match(html, /Same-day debits/)
+    assert.match(html, affordability_status === 'not_affordable' ? /None within the forecast horizon/ : /2026-10-21/)
+  }
+})
+test('forecast service errors are explicitly distinct from input issues and negative decisions', () => {
+  const html = renderToStaticMarkup(React.createElement(ForecastFailure, { message: 'The forecast engine timed out.' }))
+  assert.match(html, /Forecast unavailable/); assert.match(html, /timed out/); assert.match(html, /No legacy fallback/)
+  assert.match(html, /not a/); assert.match(html, /Check forecast history/)
+})
+const profile = { homeCurrency: 'INR', currentBalance: '50000.00', minimumReserve: '10000.00', balanceAsOfDate: '2026-10-19', balanceBasis: facts.BASIS, financialProfileConfirmed: true, expenseCoverageConfirmed: true, expectedDebitsCompleteThrough: '2027-01-17' }
+const record = { id: 7, kind: 'BILL', label: 'Synthetic bill', amount: '20000.00', dueDate: '2026-10-20', status: 'UPCOMING', settlementDate: null, currency: null, cashState: null, confirmation: null, incomeKind: null, includedInOpeningBalance: null, balanceInclusionCurrent: false }
+test('decimal text preserves cents beyond binary floating-point precision', () => {
+  assert.equal(facts.decimal('99999999999999999.99'), '99999999999999999.99')
+  assert.equal(facts.cents('99999999999999999.99'), 9999999999999999999n)
+  assert.equal(facts.fromCents(facts.cents('0.10') + facts.cents('0.20')), '0.30')
+  assert.match(facts.displayMoney('9007199254740993.01', 'INR'), /\.01$/)
+})
+test('invalid money is rejected instead of rounded or coerced', () => {
+  for (const value of ['1.001', '-1', '1e3', 'NaN', '', '100000000000000000', '.5', ' 1']) assert.throws(() => facts.decimal(value))
+  assert.throws(() => facts.decimal('0.00', true)); assert.equal(facts.decimal('0'), '0')
+})
+test('profile payload requires explicit acknowledgement and keeps balance and reserve as strings', () => {
+  const form = { homeCurrency: 'INR', currentBalance: '9007199254740993.01', minimumReserve: '0.00', balanceAsOfDate: '2026-10-19', balanceBasis: facts.BASIS }
+  assert.throws(() => facts.profilePayload(form, false), /Confirm/)
+  assert.deepEqual(facts.profilePayload(form, true), form)
+  assert.throws(() => facts.profilePayload({ ...form, balanceBasis: '' }, true), /Confirm/)
+})
+test('legacy unknown facts and stale inclusion remain unselected', () => {
+  const draft = facts.recordDraft(record)
+  assert.equal(draft.confirmation, ''); assert.equal(draft.inclusion, ''); assert.equal(draft.settlementDate, '')
+  assert.equal(facts.recordDraft({ ...record, includedInOpeningBalance: false }).inclusion, '')
+  assert.equal(facts.recordDraft({ ...record, includedInOpeningBalance: false, balanceInclusionCurrent: true }).inclusion, 'false')
+  assert.throws(() => facts.recordPayload(draft), /Unknown saved values/)
+})
+test('record payload requires explicit matching balance inclusion and preserves income classification', () => {
+  const draft = { ...facts.recordDraft(), settlementDate: '2026-10-20', currency: 'INR', cashState: 'scheduled', confirmation: 'confirmed', inclusion: 'false' }
+  assert.equal(facts.recordPayload(draft).includedInOpeningBalance, false)
+  assert.equal(facts.recordPayload({ ...draft, incomeKind: 'salary' }).incomeKind, null)
+  assert.throws(() => facts.recordPayload({ ...draft, inclusion: 'true' }), /Settled cash/)
+  assert.throws(() => facts.recordPayload({ ...draft, kind: 'INCOME' }), /income/)
+  assert.equal(facts.recordPayload({ ...draft, kind: 'INCOME', incomeKind: 'salary' }).incomeKind, 'salary')
+})
+test('snapshot payload uses decimal strings, dates and conservative default; netting is explicit', () => {
+  const input = { itemName: 'Synthetic purchase', amount: '15000.01', requestDate: '2026-10-19', desiredCompletionDate: '2027-01-17', sameDayCashFlowOrdering: '' }
+  assert.deepEqual(facts.snapshotPayload(input), { ...input, sameDayCashFlowOrdering: null })
+  assert.equal(facts.snapshotPayload({ ...input, sameDayCashFlowOrdering: 'daily_netting_confirmed' }).sameDayCashFlowOrdering, 'daily_netting_confirmed')
+  assert.throws(() => facts.snapshotPayload({ ...input, desiredCompletionDate: '2027-01-18' }))
+  assert.throws(() => facts.snapshotPayload({ ...input, desiredCompletionDate: '2026-10-18' }))
+  assert.equal(facts.horizonDate('2026-02-30'), '')
+})
+test('coverage distinguishes unknown, invalidated, short and confirmed declarations', () => {
+  assert.match(facts.coverageState(null, '2026-10-19'), /Unknown/)
+  assert.match(facts.coverageState({ ...profile, expenseCoverageConfirmed: false }, '2026-10-19'), /financial edits/)
+  assert.match(facts.coverageState({ ...profile, expectedDebitsCompleteThrough: '2027-01-16' }, '2026-10-19'), /reconfirmation/)
+  assert.match(facts.coverageState(profile, '2026-10-19'), /Confirmed through/)
+})
+test('ready requires complete saved snapshot, not merely a ready label', () => {
+  assert.equal(facts.readinessText({ outcome: 'ready', snapshot: {}, missingInputs: [] }), 'Financial details complete')
+  assert.notEqual(facts.readinessText({ outcome: 'ready', snapshot: null, missingInputs: [] }), 'Financial details complete')
+  assert.notEqual(facts.readinessText({ outcome: 'inputs_incomplete', snapshot: null, missingInputs: [{ path: 'coverage', reason: 'required' }] }), 'Financial details complete')
+  assert.match(facts.issueText({ path: 'records[7].included_in_opening_balance', reason: 'confirm_for_current_balance_observation' }), /latest saved balance/)
+})
+test('rendered readiness and field-specific failures remain distinct from affordability', () => {
+  const ready = renderToStaticMarkup(React.createElement(SnapshotReadiness, { preview: { outcome: 'ready', snapshot: {}, missingInputs: [] } }))
+  assert.match(ready, /Financial details complete/); assert.match(ready, /not an affordability decision/)
+  const incomplete = renderToStaticMarkup(React.createElement(SnapshotReadiness, { preview: { outcome: 'inputs_incomplete', snapshot: null, missingInputs: [{ path: 'records[7].included_in_opening_balance', reason: 'confirm_for_current_balance_observation' }] } }))
+  assert.match(incomplete, /records\[7\]/); assert.match(incomplete, /latest saved balance/)
+  assert.doesNotMatch(incomplete, /Financial details complete/)
+  const unsupported = renderToStaticMarkup(React.createElement(SnapshotReadiness, { preview: { outcome: 'unsupported_capability', snapshot: null, missingInputs: [{ path: 'records[7].currency', reason: 'fx_not_supported' }] } }))
+  assert.match(unsupported, /Unsupported/); assert.match(unsupported, /do not merely relabel/)
+})
+test('rendered setup never prechecks acknowledgements, and explains readiness boundary', () => {
+  const html = renderToStaticMarkup(React.createElement(Panel, { profile, records: [record], api: async () => {}, refresh: async () => {} }))
+  assert.doesNotMatch(html, /checked=""/)
+  assert.match(html, /not an affordability result/)
+  assert.match(html, /unknown\/stale/)
+  assert.match(html, /every record|record inclusion/)
+})
+test('legacy profile defaults are not shown as confirmed balances', () => {
+  const html = renderToStaticMarkup(React.createElement(Panel, { profile: { ...profile, financialProfileConfirmed: null }, records: [], api: async () => {}, refresh: async () => {} }))
+  assert.match(html, /Legacy defaults are not confirmations/)
+  assert.doesNotMatch(html, /value="50000.00"/)
+})
+test('record editor conditionally shows income type, preserving unknown facts', () => {
+  const props = { record, api: async () => {}, changed: async () => {}, dirty: () => {}, cancel: () => {} }
+  const debit = renderToStaticMarkup(React.createElement(RecordEditor, props))
+  const credit = renderToStaticMarkup(React.createElement(RecordEditor, { ...props, record: { ...record, kind: 'INCOME' } }))
+  assert.doesNotMatch(debit, /Income type/); assert.match(credit, /Income type/)
+  assert.match(debit, /Unknown \/ stale/); assert.doesNotMatch(debit, /checked=""/)
+})
+test('actual API helper preserves cookies, fresh CSRF and 422 readiness response', async () => {
+  const original = globalThis.fetch; const calls = []
+  globalThis.fetch = async (path, init) => {
+    calls.push({ path, init })
+    return new Response(JSON.stringify(path.endsWith('/csrf') ? { token: 'synthetic-test-only' } : { outcome: 'inputs_incomplete', missingInputs: [] }), { status: path.endsWith('/csrf') ? 200 : 422 })
+  }
+  try {
+    const result = await api(`${facts.FACTS}/snapshots`, { method: 'POST', body: JSON.stringify({ amount: '9007199254740993.01' }) }, [422])
+    assert.equal(result.outcome, 'inputs_incomplete'); assert.equal(calls[0].path, '/api/auth/csrf')
+    assert.equal(calls[1].init.credentials, 'include'); assert.equal(calls[1].init.headers.has('X-XSRF-TOKEN'), true)
+    assert.equal(JSON.parse(calls[1].init.body).amount, '9007199254740993.01')
+  } finally { globalThis.fetch = original }
+})
+test('actual API helper exposes structured field errors and keeps genuine 403 distinct', async () => {
+  const original = globalThis.fetch
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({ fields: [{ path: 'settlementDate', reason: 'required' }] }), { status: 400 })
+    await assert.rejects(api('/test'), error => error instanceof facts.FactsError && error.fields[0].path === 'settlementDate')
+    globalThis.fetch = async () => new Response('', { status: 403 })
+    await assert.rejects(api('/test'), /403/)
+  } finally { globalThis.fetch = original }
+})

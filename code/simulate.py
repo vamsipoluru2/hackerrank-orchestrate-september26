@@ -48,14 +48,24 @@ class Timeline:
     minimum_balance_to_keep: Decimal
     # Sorted list of (date, cashflows on that date), date > request_date, date <= window_end
     grouped_flows: List[Tuple[date, List[CashFlow]]]
+    # Legacy CSV keeps daily netting. Structured callers opt into debit-first checks.
+    debits_before_credits: bool = False
 
     def checkpoints(self) -> List[Tuple[date, Decimal]]:
-        """Balance at request_date and after each subsequent date's flows."""
+        """Opening/daily balances, plus pre-credit debit floors when requested."""
         points: List[Tuple[date, Decimal]] = [(self.request_date, self.starting_balance)]
         running = self.starting_balance
         for d, flows in self.grouped_flows:
+            if self.debits_before_credits:
+                running += sum((f.amount for f in flows if f.amount < 0), start=Decimal(0))
+                points.append((d, running))
+                running += sum((f.amount for f in flows if f.amount > 0), start=Decimal(0))
+                points.append((d, running))
+                continue
             running = running + sum((f.amount for f in flows), start=Decimal(0))
             points.append((d, running))
+        if self.debits_before_credits and points[-1][0] < self.window_end:
+            points.append((self.window_end, running))
         return points
 
 
@@ -68,6 +78,7 @@ def build_timeline(
     starting_balance: Decimal,
     minimum_balance_to_keep: Decimal,
     all_cashflows: Sequence[CashFlow],
+    *, debits_before_credits: bool = False,
 ) -> Timeline:
     window_end = window_end_for(request_date)
     future = [cf for cf in all_cashflows if request_date < cf.flow_date <= window_end]
@@ -84,6 +95,7 @@ def build_timeline(
         starting_balance=starting_balance,
         minimum_balance_to_keep=minimum_balance_to_keep,
         grouped_flows=grouped_flows,
+        debits_before_credits=debits_before_credits,
     )
 
 
@@ -109,6 +121,13 @@ def earliest_date_for_full_payment(
     every remaining day of the forecast window. None if no such date exists
     within the window."""
     points = timeline.checkpoints()
+    if timeline.debits_before_credits:
+        # A discretionary purchase can follow settled credits that day, but
+        # earlier obligations must remain safe before those credits arrive.
+        for day in sorted({d for d, _ in points}):
+            if is_payment_schedule_safe(timeline, [(day, requested_amount)]):
+                return day
+        return None
     threshold = timeline.minimum_balance_to_keep + requested_amount
 
     suffix_min = [Decimal(0)] * len(points)
@@ -133,6 +152,10 @@ def is_payment_schedule_safe(
     (request_date-inclusive .. window_end]; a payment on request_date is
     applied to the starting balance itself.
 
+    In debit-first mode, known daily obligations are checked before credits.
+    A discretionary purchase on that day is applied after those credits have
+    actually settled; all earlier purchases still reduce the pre-credit floor.
+
     A payment dated after window_end makes the whole schedule unverifiable,
     not merely unchecked for that one payment: the 90-day forecast is the
     only horizon this engine ever has balance data for, so a schedule
@@ -152,8 +175,11 @@ def is_payment_schedule_safe(
     cumulative_payment = Decimal(0)
     pay_dates_sorted = sorted(by_date.keys())
     pi = 0
-    for d, bal in points:
-        while pi < len(pay_dates_sorted) and pay_dates_sorted[pi] <= d:
+    for index, (d, bal) in enumerate(points):
+        before_credit = (timeline.debits_before_credits and index + 1 < len(points)
+                         and points[index + 1][0] == d)
+        while pi < len(pay_dates_sorted) and (pay_dates_sorted[pi] < d or
+                (pay_dates_sorted[pi] == d and not before_credit)):
             cumulative_payment += by_date[pay_dates_sorted[pi]]
             pi += 1
         if bal - cumulative_payment < timeline.minimum_balance_to_keep:

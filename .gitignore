@@ -4,3 +4,9 @@ code.zip
 __pycache__/
 *.pyc
 .venv/
+.venv-engine/
+product/backend/.local/
+node_modules/
+target/
+dist/
+*.class

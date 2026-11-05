@@ -1,0 +1,76 @@
+spring:
+  application:
+    name: buy-or-wait-api
+  mail:
+    host: smtp.gmail.com
+    port: ${GMAIL_SMTP_PORT:465}
+    username: ${GMAIL_USERNAME:}
+    password: ${GMAIL_APP_PASSWORD:}
+    properties:
+      # Avoid slow Windows hostname discovery for the SMTP greeting and Message-ID.
+      mail.smtp.localhost: "${SMTP_HELO_HOSTNAME:[127.0.0.1]}"
+      mail.from: ${GMAIL_USERNAME:}
+      mail.smtp.auth: true
+      # Gmail supports PLAIN inside verified TLS, with fewer authentication round trips.
+      mail.smtp.auth.mechanisms: PLAIN
+      mail.smtp.ssl.enable: ${GMAIL_SMTP_SSL_ENABLE:true}
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+      mail.smtp.ssl.checkserveridentity: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+      # Message acceptance is checked before close; do not wait for a QUIT reply.
+      mail.smtp.quitwait: false
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/buyorwait}
+    username: ${SPRING_DATASOURCE_USERNAME:buyorwait}
+    password: ${SPRING_DATASOURCE_PASSWORD:local-development-only}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  session:
+    store-type: jdbc
+    jdbc:
+      initialize-schema: always
+    timeout: 30m
+server:
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        secure: ${APP_COOKIE_SECURE:false}
+        same-site: lax
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+springdoc:
+  swagger-ui:
+    path: /docs
+logging:
+  level:
+    # DEBUG exception rendering includes rejected validation values (passwords/OTPs).
+    org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: INFO
+app:
+  engine:
+    enabled: ${ENGINE_ENABLED:false}
+    base-url: ${ENGINE_BASE_URL:}
+    token: ${ENGINE_SERVICE_TOKEN:}
+    connect-timeout: ${ENGINE_CONNECT_TIMEOUT:250ms}
+    response-timeout: ${ENGINE_RESPONSE_TIMEOUT:3s}
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    redirect-uri: ${GOOGLE_REDIRECT_URI:http://127.0.0.1:5173/api/login/oauth2/code/google}
+  verification:
+    frontend-url: ${APP_FRONTEND_URL:http://127.0.0.1:5173}
+    from: ${GMAIL_USERNAME:}
