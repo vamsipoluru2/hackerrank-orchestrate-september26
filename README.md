@@ -43,11 +43,61 @@ python3 code/main.py
 
 After running your solution, confirm that `output.csv` exists in the repository root and contains the required columns and one row for every request.
 
+---
+
+## Full-Stack Application
+
+The repository also includes a web application in `product/`:
+
+- **Frontend:** React, TypeScript, and Vite.
+- **Backend:** Java 21 and Spring Boot, with PostgreSQL and Flyway migrations.
+- **Features:** account registration and email verification, password login with
+  email OTP, optional Google sign-in, financial profile and record management,
+  financial readiness checks, and purchase-decision history.
+- **Decision engine:** an optional private Python service. The Java backend
+  keeps this integration disabled by default; see the engine documentation
+  before enabling it.
+
+To build and run the complete containerized application, install Docker Compose
+and run from the repository root:
+
+```bash
+docker compose -f product/compose.yaml up --build
+```
+
+Open [http://localhost:8080](http://localhost:8080). The Compose setup includes
+a local PostgreSQL database. Configure the mail and Google OAuth providers
+before using registration or sign-in; see
+[`product/backend/README.md`](./product/backend/README.md) for credential setup.
+For local development, tests, and engine configuration, start with the
+[`product/`](./product/) documentation and
+[`product/docs/engine-integration.md`](./product/docs/engine-integration.md).
+
+Run the application checks individually:
+
+```bash
+# Frontend tests and production build
+cd product/frontend
+npm ci
+npm test
+npm run build
+
+# Backend tests and package
+cd ../backend
+chmod +x mvnw
+./mvnw --batch-mode verify
+```
+
+On Windows, run `.\mvnw.cmd --batch-mode verify` from `product\backend`.
+PostgreSQL-backed integration tests are opt-in; see the backend README for
+their setup.
+
 ## Important File Locations
 
 ```text
 dataset/        Input data and the blank output template. Do not modify the input data.
 code/           Your solution code.
+product/        Full-stack web application (frontend, backend, and Compose files).
 output.csv      Final generated predictions in the repository root.
 code.zip        ZIP file containing your complete solution for submission.
 ```
@@ -64,6 +114,10 @@ The blank template at `dataset/output.csv` is provided as a reference. Your fina
 ├── problem_statement.md              # Full challenge statement
 ├── README.md                         # You are here
 ├── code/                             # Your solution code
+├── product/
+│   ├── frontend/                     # React/TypeScript web application
+│   ├── backend/                      # Spring Boot API and database migrations
+│   └── compose.yaml                  # Local PostgreSQL, API, and web application
 ├── output.csv                        # Final generated predictions
 └── dataset/
     ├── requests.csv                  # 250 requests to evaluate — predict these

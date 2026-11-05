@@ -51,7 +51,18 @@ cd code
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-83 tests, no network access or dataset required — all synthetic fixtures.
+136 tests, no network access or dataset required — all synthetic fixtures.
+
+The optional private HTTP engine service has its own dependency list and tests:
+
+```bash
+python -m pip install -r requirements-service.txt
+python -m unittest discover -s service_tests -p "test_*.py"
+```
+
+The normal CSV prediction path remains standard-library-only. The service is
+separate from that path; see [`ENGINE_SERVICE.md`](./ENGINE_SERVICE.md) for its
+configuration and operation.
 
 ## Optional: live model calls
 
@@ -78,7 +89,11 @@ code/
 ├── vision_extraction.py        image -> structured fact (vision model, cache-first)
 ├── llm_provider.py             thin Anthropic Messages API client + token-usage metering
 ├── cache/                      pre-populated message/image extraction cache (see above)
-├── tests/                      83 unit/integration tests, no external dependencies
+├── tests/                      136 unit/integration tests, no external dependencies
+├── decision_core.py            shared decision logic for CSV and service use
+├── structured_adapter.py       maps validated service inputs to decision facts
+├── engine_service.py           optional private HTTP engine service
+├── service_tests/              isolated tests for the HTTP service
 └── evaluation/
     ├── usage_report.md         required submission artifact (model calls/tokens/cost)
     ├── compare_samples.py      field-by-field diff against the 25 solved examples
