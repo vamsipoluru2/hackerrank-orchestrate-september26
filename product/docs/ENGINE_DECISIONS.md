@@ -100,7 +100,7 @@ producing summaries. Transaction timeouts are not absolute process kill limits.
 ## Local startup and shutdown (PowerShell)
 
 PostgreSQL must already be running. Use the existing pinned Python environment
-from `code/ENGINE_SERVICE.md`. Stop the currently running project backend before
+from `code/docs/ENGINE_SERVICE.md`. Stop the currently running project backend before
 starting another one. From `product/backend`:
 
 ```powershell

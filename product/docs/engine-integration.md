@@ -5,7 +5,7 @@ implementation annotations below. Task 13 adds an independently verified Java
 live purchase integration. Task 10 itself changed no runtime behavior.
 Task 14 adds nullable financial facts, authenticated capture/preview APIs,
 consistent owner-scoped snapshot assembly and separate historical engine-result
-storage. See [FINANCIAL_FACTS.md](../backend/FINANCIAL_FACTS.md) for the current
+storage. See [FINANCIAL_FACTS.md](FINANCIAL_FACTS.md) for the current
 fields, API contract and isolated migration tests. Missing legacy facts are not
 backfilled; the live purchase endpoint still does not call Python. The mapping
 below records the original Task 10 gaps; Task 14's guide describes the implemented additions.
@@ -13,9 +13,9 @@ The observations come from local source files, not the public README. Java,
 React, database and authentication integration remain unchanged by Tasks 11/12.
 
 Task 11 follow-up: the in-memory adapter and shared calculation core now exist.
-See [the adapter guide](../../code/STRUCTURED_ADAPTER.md) for usage, implemented guards, and offline tests.
+See [the adapter guide](../../code/docs/STRUCTURED_ADAPTER.md) for usage, implemented guards, and offline tests.
 Task 12 follow-up: the private Python HTTP route now exists; live website
-integration does not. See [the service guide](../../code/ENGINE_SERVICE.md) for actual
+integration does not. See [the service guide](../../code/docs/ENGINE_SERVICE.md) for actual
 endpoints, dependencies, authentication and execution limits. Future credits
 require explicit `income_kind: salary` and confirmed scheduled status. Missing
 netting acknowledgement defaults to debit-before-credit checks, never incomplete

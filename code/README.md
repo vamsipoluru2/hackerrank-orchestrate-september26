@@ -6,8 +6,7 @@ extracting structured facts out of unstructured messages and images.
 
 ## Requirements
 
-- Python 3.9+ (standard library only — no `pip install` needed for a normal
-  run; nothing in `requirements.txt` because there is nothing to install).
+- Python 3.10 or newer. The CSV engine uses the standard library.
 - A `dataset/` directory as a **sibling** of this `code/` directory — i.e.
   the expected layout is:
 
@@ -66,7 +65,8 @@ cd code
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-136 tests, no network access or dataset required — all synthetic fixtures.
+The core suite uses synthetic fixtures and checks compatibility against the
+supplied data. It runs without live model calls.
 
 The optional private HTTP engine service has its own dependency list and tests:
 
@@ -76,7 +76,7 @@ python -m unittest discover -s service_tests -p "test_*.py"
 ```
 
 The normal CSV prediction path remains standard-library-only. The service is
-separate from that path; see [`ENGINE_SERVICE.md`](./ENGINE_SERVICE.md) for its
+separate from that path; see [`ENGINE_SERVICE.md`](docs/ENGINE_SERVICE.md) for its
 configuration and operation.
 
 ## Optional: live model calls
@@ -88,37 +88,41 @@ all**. The key is only consulted as a fallback when a message or image is
 encountered that is not already in the cache. Nothing is ever charged or
 called unless that specific fallback path is hit.
 
-## Layout
+## Module responsibilities
 
-```
-code/
-├── main.py                    entry point (see "Running" above)
-├── data_loader.py              CSV loading / dataclasses for the dataset contract
-├── events.py                   cash-flow normalization, recurrence detection, salary lifecycle
-├── facts.py                    structured message/image fact schema + deterministic merge logic
-├── fx.py                       fixed dated exchange-rate conversion
-├── simulate.py                 90-day balance simulator
-├── plans.py                    candidate payment plans, spending-change search, ranking
-├── explain.py                  deterministic decision_explanation text
-├── message_extraction.py       message -> structured fact (rule-based first, LLM fallback)
-├── vision_extraction.py        image -> structured fact (vision model, cache-first)
-├── llm_provider.py             thin Anthropic Messages API client + token-usage metering
-├── cache/                      pre-populated message/image extraction cache (see above)
-├── tests/                      136 unit/integration tests, no external dependencies
-├── decision_core.py            shared decision logic for CSV and service use
-├── structured_adapter.py       maps validated service inputs to decision facts
-├── engine_service.py           optional private HTTP engine service
-├── service_tests/              isolated tests for the HTTP service
-└── evaluation/
-    ├── usage_report.md         required submission artifact (model calls/tokens/cost)
-    ├── compare_samples.py      field-by-field diff against the 25 solved examples
-    ├── debug_request.py        ad-hoc single-request forecast dump for debugging
-    ├── sample_output.csv       this run's output against the 25 solved examples
-    ├── FINAL_ARCHITECTURE_NOTES.md   design summary and rejected-heuristic rationale
-    └── PHASE*_REPORT.md        forensic investigation reports from development
+| Modules | Responsibility |
+| --- | --- |
+| `main.py`, `data_loader.py` | Join the original CSV inputs, run each request, and write the ordered output contract. |
+| `events.py`, `facts.py`, `fx.py` | Normalize and reconcile ledger entries and evidence, detect recurring cash flows, and apply exact dated currency quotes. |
+| `decision_core.py`, `simulate.py`, `plans.py`, `explain.py` | Share the decimal forecast, reserve checks, eligible schedules, and explanations across the CSV and service entry points. |
+| `engine_service.py`, `structured_adapter.py` | Authenticate private service calls, validate structured purchase snapshots, and return versioned decisions. |
+| `message_extraction.py`, `vision_extraction.py`, `llm_provider.py` | Extract evidence, load cached facts, and handle optional model calls. |
+| `purchase_planner.py` | Choose among options that the engine has already checked. |
+
+Evidence stays in `cache/`. The core and HTTP suites are in `tests/` and
+`service_tests/`. The service setup and wire examples are in [the service
+guide](docs/ENGINE_SERVICE.md) and [the structured adapter guide](docs/STRUCTURED_ADAPTER.md).
+
+## Evaluation
+
+Run the public, development, and bulk benchmarks from `code/`. Choose a fresh
+output directory to keep prior artifacts intact.
+
+```sh
+python -m evaluation.phase4a.run --suite baseline --output-dir path/to/new-run
 ```
 
-`code/evaluation/main.py` is intentionally empty: no challenge document
-requires an `evaluation/` entry point beyond `usage_report.md`, and nothing
-in this codebase imports it (inherited unused from the original starter
-scaffold).
+From the repository root, these diagnostics use the existing saved sample
+artifact, dataset, and synthetic fixtures.
+
+```sh
+python code/evaluation/tools/compare_samples.py
+python code/evaluation/tools/debug_request.py request_01
+python code/evaluation/tools/compare_planners.py
+python code/evaluation/tools/synthetic_benchmark.py
+```
+
+The [six starter cases](evaluation/history/rebuild_starter_cases.json) and earlier
+reports are in `evaluation/history/`. The [frozen holdout](evaluation/final_engine/holdout/results.json),
+[latest release corrections](evaluation/release_blockers/REPORT.md), and
+[submission usage report](evaluation/usage_report.md) remain in their existing locations.

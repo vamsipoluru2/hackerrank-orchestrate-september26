@@ -16,15 +16,15 @@ function moduleUrl(file, replacements = {}) {
   for (const [specifier, target] of Object.entries(replacements)) code = code.replaceAll(`from "${specifier}"`, `from "${target}"`).replaceAll(`from '${specifier}'`, `from '${target}'`)
   return `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
 }
-const helpersUrl = moduleUrl('../src/financialFacts.ts')
+const helpersUrl = moduleUrl('../src/features/finance/financialFacts.ts')
 const facts = await import(helpersUrl)
-const { api } = await import(moduleUrl('../src/api.ts', { './financialFacts': helpersUrl }))
-const forecastUrl = moduleUrl('../src/ForecastDecisions.tsx', {
+const { api } = await import(moduleUrl('../src/services/api.ts', { '../features/finance/financialFacts': helpersUrl }))
+const forecastUrl = moduleUrl('../src/features/finance/ForecastDecisions.tsx', {
   './financialFacts': helpersUrl, react: pathToFileURL(require.resolve('react')).href,
   'react/jsx-runtime': pathToFileURL(require.resolve('react/jsx-runtime')).href,
 })
 const { ForecastResult, ForecastFailure } = await import(forecastUrl)
-const { default: Panel, RecordEditor, SnapshotReadiness } = await import(moduleUrl('../src/FinancialFactsPanel.tsx', {
+const { default: Panel, RecordEditor, SnapshotReadiness } = await import(moduleUrl('../src/features/finance/FinancialFactsPanel.tsx', {
   './ForecastDecisions': forecastUrl,
   './financialFacts': helpersUrl, react: pathToFileURL(require.resolve('react')).href,
   'react/jsx-runtime': pathToFileURL(require.resolve('react/jsx-runtime')).href,

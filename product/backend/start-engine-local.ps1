@@ -4,7 +4,7 @@ param([ValidateRange(1024, 65535)][int]$EnginePort = 8091, [switch]$ConfigureMai
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $python = Join-Path $repo '.venv-engine/Scripts/python.exe'
-if (-not (Test-Path -LiteralPath $python)) { throw 'Create the pinned .venv-engine environment using code/ENGINE_SERVICE.md first.' }
+if (-not (Test-Path -LiteralPath $python)) { throw 'Create the pinned .venv-engine environment using code/docs/ENGINE_SERVICE.md first.' }
 foreach ($port in @(8080, $EnginePort)) {
     if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue) {
         throw "Port $port is occupied. Stop only the existing project process before starting this helper."

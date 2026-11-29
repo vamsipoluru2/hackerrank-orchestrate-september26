@@ -320,7 +320,7 @@ cd code && python -m unittest discover -s tests -p "test_*.py"   # 83/83
 
 # 25 known-answer samples (for local verification only)
 python code/main.py --requests sample_requests.csv --output code/evaluation/sample_output.csv
-python code/evaluation/compare_samples.py
+python code/evaluation/tools/compare_samples.py
 
 # final submission output
 python code/main.py    # writes output.csv at the repository root

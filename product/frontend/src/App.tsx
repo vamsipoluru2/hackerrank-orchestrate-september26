@@ -1,11 +1,11 @@
-import { api } from './api'
+import { api } from './services/api'
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, CalendarDays, CircleHelp, Clock3, LogOut, PiggyBank, ShieldCheck, Wallet } from 'lucide-react'
 
-import FinancialFacts from './FinancialFactsPanel'
-import Landing from './Landing'
-import { FACTS, cents, displayMoney, fromCents } from './financialFacts'
-import type { Profile, RecordItem } from './financialFacts'
+import FinancialFacts from './features/finance/FinancialFactsPanel'
+import Landing from './features/landing/Landing'
+import { FACTS, cents, displayMoney, fromCents } from './features/finance/financialFacts'
+import type { Profile, RecordItem } from './features/finance/financialFacts'
 
 type User = { id: number; email: string; displayName: string }
 export default function App() {

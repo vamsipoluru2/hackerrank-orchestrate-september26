@@ -18,7 +18,7 @@ import sys
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+REPO_ROOT = Path(__file__).resolve().parents[3]
 FIELDS = [
     "amount_safe_to_pay",
     "affordability_status",

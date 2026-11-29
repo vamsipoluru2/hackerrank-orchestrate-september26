@@ -101,7 +101,7 @@ The real smoke is opt-in. Existing RUN_POSTGRES_TESTS remains separate; do not
 enable it for this synthetic smoke.
 
 First terminal, repository root, install dependencies using
-[ENGINE_SERVICE.md](../../code/ENGINE_SERVICE.md), then:
+[ENGINE_SERVICE.md](../../code/docs/ENGINE_SERVICE.md), then:
 
 ```powershell
 $engineCredential = Read-Host 'Private local engine credential (32+ ASCII characters)' -AsSecureString

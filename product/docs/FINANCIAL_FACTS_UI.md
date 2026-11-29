@@ -2,7 +2,7 @@
 
 Task 16 adds an explicit **Evaluate and save forecast** action and separate
 forecast history alongside this read-only preview. See
-[ENGINE_DECISIONS.md](../backend/ENGINE_DECISIONS.md) for current behavior,
+[ENGINE_DECISIONS.md](ENGINE_DECISIONS.md) for current behavior,
 configuration, tests and untested manual browser steps. React calls only Java;
 the new evaluation action allows Java to call private Python.
 

@@ -10,10 +10,10 @@ and `requests.csv`/`sample_requests.csv`).
 
 ```
 python code/main.py --requests sample_requests.csv --output code/evaluation/sample_output.csv
-python code/evaluation/compare_samples.py
+python code/evaluation/tools/compare_samples.py
 ```
 
-`code/evaluation/debug_request.py <request_id>` dumps one request's detected
+`code/evaluation/tools/debug_request.py <request_id>` dumps one request's detected
 recurring series, projected cash flows, and day-by-day balance checkpoints
 against `sample_requests.csv` -- used throughout this investigation.
 

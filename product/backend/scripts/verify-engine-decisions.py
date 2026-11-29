@@ -18,7 +18,7 @@ def main():
     root = script.parents[3]
     python = root / ".venv-engine" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     if not python.is_file():
-        raise RuntimeError("Install the pinned private service environment as described in code/ENGINE_SERVICE.md.")
+        raise RuntimeError("Install the pinned private service environment as described in code/docs/ENGINE_SERVICE.md.")
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]

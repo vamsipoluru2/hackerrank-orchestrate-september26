@@ -9,7 +9,7 @@ import statistics
 import sys
 import time
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from llm_provider import USAGE_LOG, is_configured
 from purchase_planner import choose_plan, decode_choice, request_choice, validate_choice
 

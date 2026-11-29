@@ -45,7 +45,7 @@ as the app. It sends only synthetic preferences and option dates.
 Run the offline baseline from the repository root.
 
 ```powershell
-python code/evaluation/compare_planners.py
+python code/evaluation/tools/compare_planners.py
 ```
 
 Download the Q4_K_M GGUF from [Qwen](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/blob/6dd44a1/qwen2.5-0.5b-instruct-q4_k_m.gguf) and the Q8_0 GGUF from
@@ -63,7 +63,7 @@ llama-server -m smollm2-360m-instruct-q8_0.gguf --alias smollm2-360m-instruct-q8
 ```
 
 ```powershell
-python code/evaluation/compare_planners.py `
+python code/evaluation/tools/compare_planners.py `
   --llama qwen2.5-0.5b-instruct-q4_k_m=http://127.0.0.1:18081 `
   --llama smollm2-360m-instruct-q8_0=http://127.0.0.1:18082 `
   --output planner-results.json

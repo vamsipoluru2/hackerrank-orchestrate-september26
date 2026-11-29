@@ -1,5 +1,5 @@
-import { FactsError } from './financialFacts'
-import type { Issue } from './financialFacts'
+import { FactsError } from '../features/finance/financialFacts'
+import type { Issue } from '../features/finance/financialFacts'
 
 async function csrf() {
   const response = await fetch('/api/auth/csrf', { credentials: 'include' })

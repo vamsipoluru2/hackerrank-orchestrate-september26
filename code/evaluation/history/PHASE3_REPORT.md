@@ -12,7 +12,7 @@ was touched; no request/user id is referenced anywhere in the fixes.
 ```
 cd code && python -m unittest tests.test_edge_cases tests.test_message_image_facts tests.test_hardening -v
 python code/main.py --requests sample_requests.csv --output code/evaluation/sample_output.csv
-python code/evaluation/compare_samples.py
+python code/evaluation/tools/compare_samples.py
 ```
 
 ---

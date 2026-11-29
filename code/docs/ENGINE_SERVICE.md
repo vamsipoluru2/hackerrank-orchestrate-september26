@@ -1,11 +1,11 @@
 # Private structured engine service
 
-Task 12 adds transport only. Task 13 adds an independently tested Java client;
-the purchase endpoint remains unconnected. See [the Java client guide](../product/backend/ENGINE_CLIENT.md).
-The service has no database credentials,
-filesystem dataset loading, shared financial cache, output.csv writes or model
-calls. The calculation contract is in [STRUCTURED_ADAPTER.md](STRUCTURED_ADAPTER.md)
-and [the integration design](../product/docs/engine-integration.md).
+The private Python service evaluates purchase snapshots from the Java backend.
+The service uses the supplied snapshot, with optional AI planning over
+engine-verified options. Java owns database access and saved forecasts.
+[Java client setup](../../product/docs/ENGINE_CLIENT.md) ·
+[Forecast API](../../product/docs/ENGINE_DECISIONS.md) ·
+[Calculation contract](STRUCTURED_ADAPTER.md)
 
 ## Install and start locally (PowerShell, repository root)
 
@@ -30,7 +30,7 @@ Restart the Python engine to apply configuration changes.
 
 `PLANNER_MODE=offline` uses a rule-based policy. To compare either provider
 with that policy on synthetic options, see the
-[purchase planner benchmark](evaluation/PLANNER_MODEL_COMPARISON.md).
+[purchase planner benchmark](../evaluation/tools/PLANNER_MODEL_COMPARISON.md).
 
 ```powershell
 python -m venv .venv-engine
@@ -178,7 +178,7 @@ Remove-Item Env:ENGINE_PORT -ErrorAction SilentlyContinue
 
 Do not stop Java, Vite or PostgreSQL to stop this Python service. No volumes,
 user accounts or financial records need cleanup. The Java client/validator now
-exists. Task 14 adds [fact capture and snapshot assembly](../product/backend/FINANCIAL_FACTS.md).
+exists. Task 14 adds [fact capture and snapshot assembly](../../product/docs/FINANCIAL_FACTS.md).
 Frontend collection and live orchestration remain before switching the purchase endpoint.
 
 Framework references: [Flask installation](https://flask.palletsprojects.com/en/stable/installation/),

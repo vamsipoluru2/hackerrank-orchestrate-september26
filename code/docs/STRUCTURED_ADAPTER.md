@@ -113,5 +113,5 @@ correct predictions on unseen requests.
 
 The private HTTP wrapper now exists: see [ENGINE_SERVICE.md](ENGINE_SERVICE.md).
 The Java client/result validator is now implemented and tested independently.
-Task 14 now provides [authenticated fact capture and owner-scoped assembly](../product/backend/FINANCIAL_FACTS.md).
+Task 14 now provides [authenticated fact capture and owner-scoped assembly](../../product/docs/FINANCIAL_FACTS.md).
 Frontend collection and live engine orchestration remain required before cutover.

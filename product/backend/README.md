@@ -1,11 +1,11 @@
 # Backend build
 
 The optional private Python engine client, configuration and synthetic smoke
-commands are in [ENGINE_CLIENT.md](ENGINE_CLIENT.md). It is disabled by default
+commands are in [ENGINE_CLIENT.md](../docs/ENGINE_CLIENT.md). It is disabled by default
 and does not change the existing purchase endpoint.
 
 The authenticated fact-capture APIs, snapshot preview, migrations and isolated
-PostgreSQL test command are in [FINANCIAL_FACTS.md](FINANCIAL_FACTS.md).
+PostgreSQL test command are in [FINANCIAL_FACTS.md](../docs/FINANCIAL_FACTS.md).
 
 ## Prerequisites
 
@@ -299,7 +299,7 @@ login. Authentication request limits are per process and use the peer address.
 Configure HTTPS, secure cookies, and a shared edge rate limit for any public
 deployment.
 
-Run `python code/evaluation/synthetic_benchmark.py` from the repository root
+Run `python code/evaluation/tools/synthetic_benchmark.py` from the repository root
 to regenerate the independent simulator comparison and local message intent
 training and holdout report.
 
