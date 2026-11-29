@@ -132,6 +132,54 @@ class IncomeEvidenceTests(unittest.TestCase):
                          [(day(14), Decimal("20000")), (day(14), Decimal("24000")),
                           ("2026-05-15", Decimal("24000")), ("2026-06-15", Decimal("24000"))])
 
+    def test_simultaneous_linked_change_and_termination_apply_to_separate_jobs(self):
+        primary, _ = recurring("job", "Employer A payroll", "salary", "credit", 32000, 10)
+        secondary, _ = recurring("side", "Employer B payroll", "salary", "credit", 16000, 22)
+        booked = event("booked", "Upcoming payroll", "salary", "credit", 32000, 9, linked="job-3")
+        termination = message("Your employment has ended effective 2026-04-02.", related_event="job-1")
+        change = dict(message("Your monthly salary has increased to INR 18000 effective 2026-04-22.",
+                              related_event="side-2"), message_id="change")
+        self.assertEqual(credits(forecast(events=primary + secondary + [booked], messages=[termination, change])),
+                         [(f"2026-{month}-22", Decimal("18000")) for month in ("04", "05", "06")])
+
+    def test_same_stream_amendment_cannot_restore_pay_after_termination(self):
+        history, _ = recurring("job", "Payroll", "salary", "credit", 19000, 17)
+        old = message("Your monthly salary has increased to INR 20000 effective 2026-04-17.",
+                      offset=-3, related_event="job-1")
+        termination = dict(message("Your employment has ended effective 2026-05-01.",
+                                   offset=-2, related_event="job-2"), message_id="termination")
+        newer = dict(message("Your monthly salary has increased to INR 22000 effective 2026-04-17.",
+                             offset=-1, related_event="job-3"), message_id="newer")
+        for notices in ([newer, termination, old], [old, termination, newer]):
+            self.assertEqual(credits(forecast(events=history, messages=notices)),
+                             [("2026-04-17", Decimal("22000"))])
+
+    def test_household_end_uses_the_only_supported_remaining_salary_date(self):
+        primary, _ = recurring("job", "Employer A", "salary", "credit", 31000, 12)
+        secondary, _ = recurring("side", "Employer B", "salary", "credit", 14500, 23)
+        for amount, projected in (
+            (14500, [(f"2026-{month}-23", Decimal("14500")) for month in ("04", "05", "06")]),
+            (21000, []),
+        ):
+            with self.subTest(remaining=amount):
+                notice = message(f"One household employment record has ended. "
+                                 f"The remaining confirmed monthly salary is INR {amount}.")
+                self.assertEqual(credits(forecast(events=primary + secondary, messages=[notice])), projected)
+
+    def test_newer_termination_notice_updates_the_same_stream_end_date(self):
+        history, _ = recurring("job", "Payroll", "salary", "credit", 20000, 17)
+        first = message("Your employment has ended effective 2026-04-02.", offset=-3, related_event="job-1")
+        latest = dict(message("Your employment has ended effective 2026-05-02.",
+                              offset=-2, related_event="job-3"), message_id="corrected")
+        self.assertEqual(credits(forecast(events=history, messages=[latest, first])),
+                         [("2026-04-17", Decimal("20000"))])
+
+    def test_future_termination_notice_does_not_cancel_request_time_payroll(self):
+        history, _ = recurring("job", "Payroll", "salary", "credit", 20000, 17)
+        notice = message("Your employment has ended effective 2026-04-02.", offset=1, related_event="job-3")
+        self.assertEqual(credits(forecast(events=history, messages=[notice])),
+                         [(f"2026-{month}-17", Decimal("20000")) for month in ("04", "05", "06")])
+
     def test_established_payroll_resumes_without_filling_the_gap(self):
         termination = next(case["visible"] for case in load_split("development") if case["id"] == "D07-01")
         resumption = next(case["visible"] for case in load_split("development") if case["id"] == "D07-04")

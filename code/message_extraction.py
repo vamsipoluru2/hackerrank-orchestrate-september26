@@ -173,17 +173,12 @@ def _rule_based_extract(message: Message) -> Optional[List[MessageFact]]:
         "your employment has ended", "hubungan kerja anda telah berakhir",
         "household employment record has ended", "sumber pendapatan kerja rumah tangga telah berakhir",
     )):
+        if amount is not None and ("remaining confirmed" in tl or "sisa gaji" in tl):
+            return [_base(message, "household_salary_end", confirmed=True, target_category="salary",
+                          effective_date=dates[0] if dates else None, amount=amount, currency=currency)]
         f = _base(message, "salary_end", confirmed=True, target_category="salary", confidence=0.9,
                   effective_date=dates[0] if dates else None)
-        facts.append(f)
-        # "One household employment record has ended. The remaining
-        # confirmed monthly salary is X" -- the going-forward amount for
-        # the *other* income source is a separate, confirmed salary_change.
-        if amount is not None and ("remaining confirmed" in tl or "sisa gaji" in tl):
-            facts.append(_base(message, "salary_change", amount=amount, currency=currency,
-                                target_category="salary", confirmed=True, confidence=0.85,
-                                note="Remaining confirmed monthly salary after one income source ended."))
-        return facts
+        return [f]
 
     # --- Salary reduced (temporary, unpaid leave) --------------------------
     if any(p in tl for p in (
@@ -445,7 +440,14 @@ def _call_live_model(message: Message) -> List[MessageFact]:
 def get_message_facts(message: Message) -> List[MessageFact]:
     cache = _load_cache()
     if message.message_id in cache:
-        return [_from_cached_dict(message, raw) for raw in cache[message.message_id]]
+        # Older caches split this notice into a termination and an unrelated
+        # amount change. Read the original evidence before using those facts.
+        cached = cache[message.message_id]
+        if any(raw["fact_type"] == "salary_end" for raw in cached):
+            facts = _rule_based_extract(message)
+            if facts and facts[0].fact_type == "household_salary_end":
+                return facts
+        return [_from_cached_dict(message, raw) for raw in cached]
 
     facts = _rule_based_extract(message)
     if facts is None:

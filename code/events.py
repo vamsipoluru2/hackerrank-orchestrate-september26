@@ -275,17 +275,10 @@ def normalize_event(event: Event, profile: Profile, fx: FxConverter) -> Optional
         # Unknown status value -- fail loudly rather than silently guessing.
         raise ValueError(f"Unrecognized event status {event.status!r} on {event.event_id}")
 
-    # settlement_date is None only for non_cash/unrealized rows in the
-    # supplied dataset (already excluded above), but a missing
-    # settlement_date must never crash a cash-flow-bearing event: the
-    # dataset contract gives no other date to fall back to, so event_date
-    # (when a cash event happened) is the only sensible stand-in, and it is
-    # what event_date/settlement_date already agree on in 8788/8796 --
-    # effectively all -- of this dataset's settled bill-like events (see
-    # PHASE3_REPORT.md).
     settlement_date = event.settlement_date if event.settlement_date is not None else event.event_date
 
-    home_amount = fx.convert(event.amount, event.currency, profile.home_currency, settlement_date)
+    home_amount = fx.convert(event.amount, event.currency, profile.home_currency, event.settlement_date,
+                             event_id=event.event_id)
     signed = home_amount if event.direction == "credit" else -home_amount
 
     return CashFlow(
@@ -681,7 +674,8 @@ def project_recurring_cashflows(
         while next_date <= window_end:
             if s.lifecycle_cap_date is not None and next_date > s.lifecycle_cap_date:
                 break
-            home_amount = fx.convert(s.typical_amount, s.currency, profile.home_currency, next_date)
+            home_amount = fx.convert(s.typical_amount, s.currency, profile.home_currency, next_date,
+                                     event_id=s.last_occurrence_event_id)
             signed = home_amount if s.direction == "credit" else -home_amount
             out.append(
                 CashFlow(

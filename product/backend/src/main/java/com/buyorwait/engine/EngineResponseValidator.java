@@ -114,13 +114,23 @@ final class EngineResponseValidator {
                     decision.paymentPlan().isEmpty() && decision.earliestDateForFullPayment() == null &&
                     !decision.completesByDeadline() && safe.compareTo(price) < 0);
             case AFFORDABLE_NOW, AFFORDABLE_LATER -> {
+                if (!decision.completesByDeadline()) {
+                    LocalDate capacityDate = decision.earliestDateForFullPayment();
+                    require(decision.affordabilityStatus() == Affordability.AFFORDABLE_LATER &&
+                            decision.recommendedPaymentMethod() == Method.NOT_RECOMMENDED &&
+                            decision.paymentPlan().isEmpty() && capacityDate != null &&
+                            capacityDate.isAfter(date) && capacityDate.isAfter(deadline) &&
+                            !capacityDate.isAfter(result.forecastEndDate()) && safe.compareTo(price) < 0 &&
+                            result.warnings().contains("desired_completion_date_not_met"));
+                    break;
+                }
                 require(decision.paymentPlan().size() == 1);
                 Payment payment = decision.paymentPlan().getFirst();
                 require(payment != null && payment.amount() != null && payment.date() != null &&
                         payment.amount().value().compareTo(price) == 0 && !payment.date().isBefore(date) &&
                         !payment.date().isAfter(result.forecastEndDate()) &&
                         payment.date().equals(decision.earliestDateForFullPayment()) &&
-                        decision.completesByDeadline() == !payment.date().isAfter(deadline));
+                        !payment.date().isAfter(deadline));
                 if (decision.affordabilityStatus() == Affordability.AFFORDABLE_NOW) {
                     require(decision.recommendedPaymentMethod() == Method.FULL_PAYMENT &&
                             payment.date().equals(date) && safe.compareTo(price) == 0);
@@ -128,7 +138,6 @@ final class EngineResponseValidator {
                     require(decision.recommendedPaymentMethod() == Method.WAIT &&
                             payment.date().isAfter(date) && safe.compareTo(price) < 0);
                 }
-                if (!decision.completesByDeadline()) require(result.warnings().contains("desired_completion_date_not_met"));
             }
         }
     }

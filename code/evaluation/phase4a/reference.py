@@ -322,7 +322,10 @@ def validate_plan(terms, flows, prediction, offers, rules, *, capacity_fields=No
     safe = decimal(prediction["amount_safe_to_pay"])
     earliest = prediction["earliest_date_for_full_payment"]
     earlier = as_day(earliest) if earliest else None
-    if status not in STATUSES or method not in STATUSES[status]:
+    advisory = (status == "affordable_later" and method == "not_recommended"
+                and prediction.get("completes_by_deadline") is False
+                and earlier is not None and earlier > terms.deadline and safe < terms.price)
+    if not advisory and (status not in STATUSES or method not in STATUSES[status]):
         findings["shape"].append("status_method_inconsistent")
     if not ZERO <= safe <= terms.price or safe != safe.quantize(CENT):
         findings["shape"].append("amount_out_of_bounds_or_precision")

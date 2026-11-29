@@ -68,24 +68,27 @@ def reproduce_csv(destination, *, public):
     artifact = destination / f"{stem}_predictions.csv"
     source = ROOT / "dataset"
 
-    predictions, forecasts, latency, wall = predict_public_csv(source, filename, artifact)
+    predictions, forecasts, latency, wall, missing_fx = predict_public_csv(source, filename, artifact)
     header, exported = read_csv(artifact)
     if header != OUTPUT_HEADER or predictions != exported:
         raise ValueError("Generated CSV violates the output header or differs from returned rows.")
 
     _, input_rows = read_csv(source / filename)
     by_id = {row["request_id"]: row for row in input_rows}
+    _, profiles = read_csv(source / "financial_profiles.csv")
+    currencies = {profile["user_id"]: profile["home_currency"] for profile in profiles}
     if [row["request_id"] for row in predictions] != list(by_id) or len(by_id) != len(input_rows):
         raise ValueError("Generated CSV does not have one row per input request in input order.")
     artifacts = []
     for raw in exported:
         identifier = raw["request_id"]
         original = by_id[identifier]
-        forecast = forecasts[identifier]
+        forecast = forecasts.get(identifier)
         expected = _public_label(original) if public else None
         artifacts.append(_assessment(
             identifier, "public_labels" if public else "bulk_invariants_only",
-            forecast.terms.currency, original["requested_amount"], csv_prediction(raw), latency[identifier],
+            currencies[original["user_id"]], original["requested_amount"],
+            csv_prediction(raw, missing_fx.get(identifier)), latency[identifier],
             forecast=forecast, expected=expected, public_strings=(raw, original) if public else None,
         ))
 

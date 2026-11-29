@@ -141,16 +141,26 @@ class EngineClientTest {
         });
         assertThat(client.evaluate(input).decision().amountSafeToPay().value().toPlainString()).isEqualTo(maximum);
     }
-    @Test void acceptsDisclosedLateFullPaymentWithSoftDeadline() throws Exception {
+    @Test void acceptsLateCapacityOnlyWithoutPaymentInstructions() throws Exception {
         Snapshot base = snapshot();
         Snapshot input = new Snapshot(base.schemaVersion(), base.capability(), base.requestId(), base.snapshotId(),
                 base.subjectRef(), base.assembledAt(), base.profile(), base.coverage(), base.events(),
                 new Purchase("Synthetic late purchase", DAY, Money.of("15000.00"), DAY.plusDays(1)));
         ObjectNode value = (ObjectNode) EngineClient.mapper().valueToTree(completed("later"));
-        ((ObjectNode) value.get("decision")).put("completes_by_deadline", false);
+        ObjectNode decision = (ObjectNode) value.get("decision");
+        decision.put("completes_by_deadline", false);
         ((com.fasterxml.jackson.databind.node.ArrayNode) value.get("warnings")).add("desired_completion_date_not_met");
         body = EngineClient.mapper().writeValueAsString(value);
-        assertThat(client.evaluate(input).decision().completesByDeadline()).isFalse();
+        assertThatThrownBy(() -> client.evaluate(input)).isInstanceOfSatisfying(
+                EngineClientException.class, ex -> assertThat(ex.kind()).isEqualTo(INVALID_RESPONSE));
+
+        decision.put("recommended_payment_method", "not_recommended");
+        decision.putArray("payment_plan");
+        body = EngineClient.mapper().writeValueAsString(value);
+        Decision advisory = client.evaluate(input).decision();
+        assertThat(advisory.completesByDeadline()).isFalse();
+        assertThat(advisory.paymentPlan()).isEmpty();
+        assertThat(advisory.earliestDateForFullPayment()).isAfter(input.purchase().desiredCompletionDate());
     }
     @Test void returnsIncompleteAndInvalidInputsWithoutDecisions() throws Exception {
         error(422, Outcome.INPUTS_INCOMPLETE, "inputs_incomplete", true, true);

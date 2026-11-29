@@ -53,7 +53,7 @@ from events import (
 )
 from explain import generate_explanation
 from facts import apply_facts_to_flows, evidence_time
-from fx import FxConverter
+from fx import FxConverter, MissingExchangeRate
 from message_extraction import confirms_same_wallet_transfer, get_message_facts
 from plans import Plan, SpendingChange, choose_best_plan, generate_candidate_plans
 from simulate import (
@@ -196,7 +196,15 @@ def run(dataset_dir: Path, requests_filename: str, output_path: Path) -> List[Di
     financials_cache: Dict[Tuple[str, date], UserFinancials] = {}
     rows: List[Dict[str, str]] = []
     for request in dataset.requests:
-        row = decide_for_request(dataset, fx, request, financials_cache)
+        try:
+            row = decide_for_request(dataset, fx, request, financials_cache)
+        except MissingExchangeRate as error:
+            row = {
+                "request_id": request.request_id, "amount_safe_to_pay": "0",
+                "affordability_status": "not_affordable", "recommended_payment_method": "not_recommended",
+                "payment_plan": "none", "earliest_date_for_full_payment": "", "spending_changes_needed": "none",
+                "decision_explanation": f"{error} Payment capacity could not be verified. No payment is recommended.",
+            }
         rows.append(row)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)

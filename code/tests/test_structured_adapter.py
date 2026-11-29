@@ -279,11 +279,17 @@ class StructuredAdapterTests(unittest.TestCase):
             value = snapshot(balance="12000.00", events=[event(offset=offset, direction="credit")])
             self.assertEqual(self.decision(value)["affordability_status"], expected)
 
-    def test_deadline_is_explicit_and_soft_for_wait(self):
+    def test_capacity_after_the_deadline_has_no_payment_instruction(self):
         value = snapshot(balance="12000.00", events=[event(direction="credit", offset=8)])
         value["purchase"]["desired_completion_date"] = (DAY + timedelta(days=1)).isoformat()
-        result = evaluate_snapshot(value)
+        with patch("purchase_planner.choose_plan", return_value={"choice": "defer"}) as planner:
+            result = evaluate_snapshot(value, planner_mode="offline")
+        self.assertEqual(planner.call_args.args[1], [{"id": "defer", "date": None, "by_deadline": True}])
         self.assertEqual(result["decision"]["affordability_status"], "affordable_later")
+        self.assertEqual(result["decision"]["earliest_date_for_full_payment"], (DAY + timedelta(days=8)).isoformat())
+        self.assertEqual(result["decision"]["recommended_payment_method"], "not_recommended")
+        self.assertEqual(result["decision"]["payment_plan"], [])
+        self.assertIn("No payment is recommended", result["decision"]["decision_explanation"])
         self.assertFalse(result["decision"]["completes_by_deadline"])
         self.assertIn("desired_completion_date_not_met", result["warnings"])
         del value["purchase"]["desired_completion_date"]

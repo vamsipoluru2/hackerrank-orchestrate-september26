@@ -16,6 +16,8 @@ import message_extraction
 import structured_adapter
 import vision_extraction
 from data_loader import REQUIRED_COLUMNS
+from fx import MissingExchangeRate
+from plans import spending_change_ineligibility
 
 from .reference import Flow, Terms
 
@@ -28,7 +30,7 @@ class Forecast:
     offers: tuple
 
 
-def _capture_forecast(request, financials, flows, options, fx, debits_first):
+def _capture_forecast(request, financials, flows, options, fx, debits_first, changes):
     profile = financials.profile
     terms = Terms(
         request.request_date, request.desired_completion_date, profile.home_currency,
@@ -37,24 +39,22 @@ def _capture_forecast(request, financials, flows, options, fx, debits_first):
         profile.max_installment_months, not debits_first,
     )
     rules, anchors = {}, {}
+    reductions = {change.event_id for change in changes if change.kind == "reduce_to"}
     for series in financials.regular_series:
         if series.direction != "debit":
             continue
-        actions = []
-        if (series.flexibility in {"stoppable", "reducible_or_stoppable"}
-                and series.category in profile.expense_categories_user_is_willing_to_stop):
-            actions.append("stop")
-        if (series.flexibility in {"reducible", "reducible_or_stoppable"}
-                and series.minimum_allowed_amount is not None
-                and series.category in profile.expense_categories_user_is_willing_to_reduce):
-            actions.append("reduce_to")
+        actions = [action for action in ("stop", "reduce_to")
+                   if spending_change_ineligibility(profile, series, action) is None]
         anchor = series.last_occurrence_event_id
         anchors[(series.category, series.description)] = anchor
+        check_reduction = anchor in reductions and "reduce_to" in actions
         rules[anchor] = {
             "recurring": True, "protected": series.category in profile.expense_categories_to_protect,
             "allowed": actions,
-            "original": fx.convert(series.typical_amount, series.currency, terms.currency, terms.start),
-            "minimum": fx.convert(series.minimum_allowed_amount or 0, series.currency, terms.currency, terms.start),
+            "original": fx.convert(series.typical_amount, series.currency, terms.currency, terms.start)
+                if check_reduction else None,
+            "minimum": fx.convert(series.minimum_allowed_amount, series.currency, terms.currency, terms.start)
+                if check_reduction else None,
         }
     relevant_flows = tuple(
         Flow(row.flow_date, row.amount,
@@ -71,7 +71,8 @@ def _observe_calculation(module, forecasts):
     def observe(request, financials, flows, options, fx, **kwargs):
         result = original(request, financials, flows, options, fx, **kwargs)
         forecasts[request.request_id] = _capture_forecast(
-            request, financials, flows, options, fx, kwargs.get("debits_before_credits", False))
+            request, financials, flows, options, fx, kwargs.get("debits_before_credits", False),
+            result.best.spending_changes if result.best else ())
         return result
 
     return patch.object(module, "calculate_decision", observe)
@@ -138,7 +139,11 @@ def _csv_decision(row):
     }
 
 
-def csv_prediction(row):
+def csv_prediction(row, missing_fx=None):
+    if missing_fx is not None:
+        return {"outcome": "inputs_incomplete", "decision": None,
+                "error": {"code": "inputs_incomplete", "message": str(missing_fx),
+                          "fields": [{"path": missing_fx.path, "reason": "missing_exchange_rate"}]}}
     try:
         if not row["decision_explanation"].strip():
             return {"outcome": "invalid_output", "decision": None}
@@ -148,14 +153,18 @@ def csv_prediction(row):
 
 
 def _measure_csv(data, filename, output, *, public, cache_dir):
-    forecasts, latencies = {}, {}
+    forecasts, latencies, missing_fx = {}, {}, {}
     decide = csv_engine.decide_for_request
 
     def measured(dataset, fx, request, financials_cache):
         start = perf_counter_ns()
-        row = decide(dataset, fx, request, financials_cache)
-        latencies[request.request_id] = (perf_counter_ns() - start) / 1_000_000
-        return row
+        try:
+            return decide(dataset, fx, request, financials_cache)
+        except MissingExchangeRate as error:
+            missing_fx[request.request_id] = error
+            raise
+        finally:
+            latencies[request.request_id] = (perf_counter_ns() - start) / 1_000_000
 
     with ExitStack() as stack:
         _offline(stack, cache_dir, public=public)
@@ -164,7 +173,7 @@ def _measure_csv(data, filename, output, *, public, cache_dir):
         started = perf_counter_ns()
         rows = csv_engine.run(data, filename, output)
         wall_ms = (perf_counter_ns() - started) / 1_000_000
-    return rows, forecasts, latencies, wall_ms
+    return rows, forecasts, latencies, wall_ms, missing_fx
 
 
 def predict_public_csv(data, filename, output):
@@ -199,7 +208,7 @@ def predict_visible(visible):
             _write_inputs(path, visible)
             started = perf_counter_ns()
             try:
-                rows, forecasts, latencies, _ = _measure_csv(
+                rows, forecasts, latencies, _, missing_fx = _measure_csv(
                     path, "requests.csv", path / "predictions.csv", public=False, cache_dir=path)
             except (ValueError, InvalidOperation) as error:
                 timing = (perf_counter_ns() - started) / 1_000_000
@@ -207,7 +216,7 @@ def predict_visible(visible):
                         "failure_class": type(error).__name__}, None, timing
         (row,) = rows
         identifier = visible["request_id"]
-        return csv_prediction(row), forecasts[identifier], latencies[identifier]
+        return csv_prediction(row, missing_fx.get(identifier)), forecasts.get(identifier), latencies[identifier]
     if visible["entry_point"] != "structured":
         raise ValueError(f"Unknown entry point: {visible['entry_point']}")
     forecasts = {}

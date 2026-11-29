@@ -293,16 +293,21 @@ def _evaluate(snapshot, envelope, planner_mode):
     plan = result.best
     if not is_payment_schedule_safe(timeline, []):
         warn("baseline_reserve_breach")
-    if plan and not plan.completes_by_deadline:
+    advisory = plan is not None and not plan.completes_by_deadline
+    recommendation = None if advisory else plan
+    earliest = result.earliest_date_for_full_payment
+    explanation = result.explanation
+    if advisory:
         warn("desired_completion_date_not_met")
+        explanation = (f"Full payment is forecast feasible on {earliest}, after your deadline of {deadline}. "
+                       "This is a capacity estimate. No payment is recommended for this deadline.")
     planning = {}
     if planner_mode != "off":
         from purchase_planner import choose_plan
         options = [{"id": "defer", "date": None, "by_deadline": True}]
-        earliest = result.earliest_date_for_full_payment
         for choice, day in (("earliest", earliest), ("deadline", deadline)):
-            if goal != "defer" and day and is_payment_schedule_safe(timeline, [(day, amount)]):
-                options.append({"id": choice, "date": day.isoformat(), "by_deadline": day <= deadline})
+            if goal != "defer" and day and day <= deadline and is_payment_schedule_safe(timeline, [(day, amount)]):
+                options.append({"id": choice, "date": day.isoformat(), "by_deadline": True})
         try:
             planning["planner"] = choose_plan(goal, options, mode=planner_mode)
         except Exception:
@@ -311,13 +316,12 @@ def _evaluate(snapshot, envelope, planner_mode):
             "forecast_end_date": horizon.isoformat(), "decision": {
                 "currency": currency, "amount_safe_to_pay": _format(result.amount_safe_to_pay),
                 "affordability_status": plan.affordability_status if plan else "not_affordable",
-                "recommended_payment_method": plan.method if plan else "not_recommended",
+                "recommended_payment_method": recommendation.method if recommendation else "not_recommended",
                 "payment_plan": [{"date": day.isoformat(), "amount": _format(value)}
-                                 for day, value in plan.payments] if plan else [],
-                "earliest_date_for_full_payment": result.earliest_date_for_full_payment.isoformat()
-                    if result.earliest_date_for_full_payment else None,
-                "spending_changes_needed": [], "completes_by_deadline": bool(plan and plan.completes_by_deadline),
-                "decision_explanation": result.explanation,
+                                 for day, value in recommendation.payments] if recommendation else [],
+                "earliest_date_for_full_payment": earliest.isoformat() if earliest else None,
+                "spending_changes_needed": [], "completes_by_deadline": recommendation is not None,
+                "decision_explanation": explanation,
             }, "limitations": ["supplied_data_only", "no_recurrence_inference", "full_payment_only"],
             "warnings": warnings, **planning, "normalization": {
                 "effective_opening_balance": _format(balance),

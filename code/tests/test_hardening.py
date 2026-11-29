@@ -34,7 +34,7 @@ from events import (
     normalize_event,
 )
 from facts import MessageFact, apply_facts_to_flows
-from fx import FxConverter
+from fx import FxConverter, MissingExchangeRate
 from main import (
     decide_for_request,
     fmt_amount_safe_to_pay,
@@ -456,9 +456,9 @@ class ForeignCurrencyIncomeTests(unittest.TestCase):
                    date(2024, 10 + i, 15), currency="USD", event_type="income")
             for i in range(3)
         ]
-        rates = [FxConverter([])]  # placeholder, replaced below
         from data_loader import ExchangeRate
-        fx = FxConverter([ExchangeRate(date(2024, 1, 1), "USD", "INR", Decimal("83"))])
+        dates = [event.settlement_date for event in events] + [date(2025, month, 15) for month in (1, 2, 3)]
+        fx = FxConverter([ExchangeRate(day, "USD", "INR", Decimal("83")) for day in dates])
         request = _request(user_id=profile.user_id, request_date=date(2025, 1, 1))
         dataset = _dataset(profile, events, request)
         fin = build_user_financials(dataset, profile.user_id, fx, request.request_date)
@@ -481,7 +481,7 @@ class ForeignCurrencyIncomeTests(unittest.TestCase):
                    date(2024, 12, 2), currency="USD", event_type="income", description="Gig payout"),
         ]
         from data_loader import ExchangeRate
-        fx = FxConverter([ExchangeRate(date(2024, 1, 1), "USD", "INR", Decimal("83"))])
+        fx = FxConverter([ExchangeRate(event.settlement_date, "USD", "INR", Decimal("83")) for event in events])
         request = _request(user_id=profile.user_id, request_date=date(2025, 1, 1))
         dataset = _dataset(profile, events, request)
         fin = build_user_financials(dataset, profile.user_id, fx, request.request_date)
@@ -497,15 +497,15 @@ class ForeignCurrencyIncomeTests(unittest.TestCase):
 
 class FxPreHistoryTests(unittest.TestCase):
 
-    def test_rate_before_history_falls_back_gracefully_without_crashing(self):
+    def test_rate_before_history_is_unavailable(self):
         from data_loader import ExchangeRate
         fx = FxConverter([
             ExchangeRate(date(2024, 6, 1), "USD", "INR", Decimal("83")),
             ExchangeRate(date(2024, 7, 1), "USD", "INR", Decimal("84")),
         ])
         # Requesting a rate for a date before any rate was ever published.
-        rate = fx.get_rate("USD", "INR", date(2020, 1, 1))
-        self.assertEqual(rate, Decimal("83"), "falls back to the earliest available rate, not a crash")
+        with self.assertRaisesRegex(MissingExchangeRate, "USD to INR on 2020-01-01"):
+            fx.get_rate("USD", "INR", date(2020, 1, 1))
 
 
 # --------------------------------------------------------------------------- #
@@ -936,7 +936,7 @@ class SalaryLifecycleTests(unittest.TestCase):
         ]
         request = _request(user_id=profile.user_id, request_date=date(2025, 11, 6))
         from data_loader import ExchangeRate
-        fx = FxConverter([ExchangeRate(date(2025, 1, 1), "USD", "INR", Decimal("83"))])
+        fx = FxConverter([ExchangeRate(event.settlement_date, "USD", "INR", Decimal("83")) for event in events])
         fin = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
         salary_series = [s for s in fin.regular_series if s.category == "salary"]
         self.assertEqual(salary_series[0].lifecycle_cap_date, date(2025, 10, 15))
@@ -1228,7 +1228,8 @@ class SalaryResumptionAfterTerminationTests(unittest.TestCase):
                    date(2025, 4, 15), currency="USD", description="Final employer payroll", event_type="income"),
         ]
         from data_loader import ExchangeRate
-        fx = FxConverter([ExchangeRate(date(2025, 1, 1), "USD", "INR", Decimal("83"))])
+        dates = [event.settlement_date for event in events] + [date(2025, month, 15) for month in (7, 8)]
+        fx = FxConverter([ExchangeRate(day, "USD", "INR", Decimal("83")) for day in dates])
         fin = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
         window_end = window_end_for(request.request_date)
         projected = project_recurring_cashflows(fin, fx, request.request_date, window_end)

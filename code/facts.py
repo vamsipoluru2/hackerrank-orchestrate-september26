@@ -9,11 +9,13 @@ ever touches a balance, a projected cash flow, or a decision directly --
 everything funnels through the pure functions in this module, which are
 unit-testable independently of any LLM call.
 
-Fact types (fixed enum, exactly as specified for Phase 2B):
+Validated fact types:
     salary_change            confirmed change to ongoing salary (amount
                               and/or effective date)
     salary_end                employment/contract/gig ended -- stop
                               projecting that income
+    household_salary_end      one job ended and the notice states the
+                              household's remaining monthly salary
     salary_reduction          a temporary, approved reduction for the next
                               pay cycle only
     confirmed_future_income   a new confirmed credit not yet in the ledger
@@ -101,6 +103,7 @@ from events import CashFlow, UserFinancials, RecurringSeries, add_months
 
 FACT_TYPES = {
     "salary_change", "salary_end", "salary_reduction", "confirmed_future_income",
+    "household_salary_end",
     "unconfirmed_income", "refund_status", "transfer_wash", "investment_non_cash",
     "event_amendment", "event_cancellation", "merchant_final_amount",
     "other_relevant_financial_fact",
@@ -109,9 +112,11 @@ FACT_TYPES = {
 # Fact types that can, in principle, change the deterministic forecast.
 # Everything else is informational/audit-trail only.
 ACTIONABLE_FACT_TYPES = {
-    "salary_change", "salary_end", "salary_reduction", "confirmed_future_income",
+    "salary_change", "salary_end", "household_salary_end", "salary_reduction", "confirmed_future_income",
     "event_amendment", "event_cancellation",
 }
+SALARY_TERMINATIONS = {"salary_end", "household_salary_end"}
+SALARY_AMENDMENTS = {"salary_change", "salary_reduction"}
 
 
 @dataclass(frozen=True)
@@ -157,7 +162,7 @@ def _sent_at_key(fact: MessageFact) -> datetime:
     return evidence_time(fact.sent_at) or datetime.min.replace(tzinfo=timezone.utc)
 
 
-def resolve_conflicts(facts: List[MessageFact]) -> List[MessageFact]:
+def resolve_conflicts(facts: List[MessageFact], *, payroll_anchors: Optional[Mapping[str, str]] = None) -> List[MessageFact]:
     """Apply the Phase 2C precedence order within each (user, scope) group,
     where "scope" is the related_event_id if present, else the
     target_category. Groups with no scope at all (nothing to conflict over)
@@ -167,10 +172,14 @@ def resolve_conflicts(facts: List[MessageFact]) -> List[MessageFact]:
     passthrough: List[MessageFact] = []
     for f in facts:
         scope = f.related_event_id or f.target_category
+        if f.fact_type in (SALARY_AMENDMENTS | SALARY_TERMINATIONS) and payroll_anchors and scope:
+            scope = payroll_anchors.get(scope, scope)
+        # An end sets a boundary for its stream. Keep it alongside
+        # amendments, which may still apply to paydays before that boundary.
         if not scope or f.fact_type not in ACTIONABLE_FACT_TYPES:
             passthrough.append(f)
             continue
-        by_scope.setdefault((f.user_id, scope), []).append(f)
+        by_scope.setdefault((f.user_id, scope, f.fact_type in SALARY_TERMINATIONS), []).append(f)
 
     resolved: List[MessageFact] = list(passthrough)
     for _scope, group in by_scope.items():
@@ -198,6 +207,20 @@ def apply_image_amount(event_amount_overrides: Dict[str, Decimal], event_id: str
     event_amount_overrides[event_id] = amount
 
 
+def _belongs_to_series(flow: CashFlow, series: RecurringSeries) -> bool:
+    return (flow.amount > 0 and flow.category == series.category and (
+        series.last_occurrence_event_id in {flow.event_id, flow.reference_event_id}
+        or (flow.description, flow.original_currency) == (series.description, series.currency)
+    ))
+
+
+def _linked_salary_series(regular_series: List[RecurringSeries], flow: Optional[CashFlow]) -> Optional[RecurringSeries]:
+    if flow is None:
+        return None
+    matches = [s for s in regular_series if s.direction == "credit" and _belongs_to_series(flow, s)]
+    return matches[0] if len(matches) == 1 else None
+
+
 def _dominant_active_series(
     regular_series: List[RecurringSeries], category: str, from_date: date,
     linked: Optional[CashFlow] = None,
@@ -220,11 +243,9 @@ def _dominant_active_series(
     docstring's "Interaction hardening" section (B1, "do not merge unrelated
     salaries")."""
     candidates = [s for s in regular_series if s.category == category and s.direction == "credit"]
-    if linked is not None and linked.amount > 0 and linked.category == category:
-        candidates = [s for s in candidates if (
-            s.last_occurrence_event_id in {linked.event_id, linked.reference_event_id}
-            or s.description == linked.description
-        )]
+    if linked is not None:
+        target = _linked_salary_series(candidates, linked)
+        candidates = [target] if target else []
     if not candidates:
         return None
     dominant = max(candidates, key=lambda s: s.typical_amount)
@@ -250,38 +271,82 @@ def apply_facts_to_flows(
     (related_event_id, or a target_category matched against this user's own
     detected series) are ever applied."""
     flows = list(future_flows)
-    facts = resolve_conflicts(facts)
     ledger = known_ledger if known_ledger is not None else {
         flow.event_id: flow for flow in future_flows if flow.event_id and flow.source == "ledger"
     }
+    payroll_anchors = {}
+    for fact in facts:
+        if fact.fact_type in (SALARY_AMENDMENTS | SALARY_TERMINATIONS) and fact.related_event_id:
+            series = _linked_salary_series(regular_series, ledger.get(fact.related_event_id))
+            if series is not None:
+                payroll_anchors[fact.related_event_id] = series.last_occurrence_event_id
+    facts = resolve_conflicts(facts, payroll_anchors=payroll_anchors)
+    # Resolve changes before imposing terminations so a later ordinary
+    # amendment cannot recreate income past the employment end.
+    facts = sorted(facts, key=lambda fact: fact.fact_type in SALARY_TERMINATIONS)
 
     for f in facts:
         if not f.confirmed:
             continue
         linked = ledger.get(f.related_event_id) if f.related_event_id else None
+        if f.fact_type in SALARY_AMENDMENTS and f.related_event_id and linked is None:
+            continue
         if f.fact_type == "event_cancellation" and f.related_event_id:
             flows = [cf for cf in flows if cf.event_id != f.related_event_id]
 
-        elif f.fact_type == "salary_end":
+        elif f.fact_type in SALARY_TERMINATIONS:
             category = f.target_category or "salary"
             effective = f.effective_date or request_date
-            linked_salary = linked is not None and linked.amount > 0 and linked.category == category
-            target = _dominant_active_series(regular_series, category, effective, linked) if linked_salary else None
+            payroll = [s for s in regular_series if s.category == category and s.direction == "credit"]
+            if f.related_event_id:
+                terminated = _linked_salary_series(payroll, linked)
+                flows = [cf for cf in flows if not (
+                    cf.flow_date >= effective and cf.amount > 0 and cf.category == category
+                    and (f.related_event_id in {cf.event_id, cf.reference_event_id}
+                         or (terminated is not None and _belongs_to_series(cf, terminated)))
+                )]
+                continue
+
+            survivors = []
+            if f.fact_type == "household_salary_end":
+                candidates = [s for s in payroll if s.cadence == "monthly_day_of_month"
+                             and s.currency == f.currency
+                             and (s.lifecycle_cap_date is None or s.lifecycle_cap_date > effective)]
+                survivors = [s for s in candidates if s.typical_amount == f.amount]
+                if not survivors and len(payroll) == 2:
+                    # A changed amount can corroborate the only still-current
+                    # cadence when the other established stream has lapsed.
+                    survivors = [s for s in candidates if add_months(s.last_occurrence_date, 1) >= effective]
+            survivor = survivors[0] if len(survivors) == 1 else None
+            ended = [series for series in payroll if series is not survivor]
             flows = [cf for cf in flows if not (
-                cf.category == category and cf.source == "recurring_projection" and cf.flow_date >= effective
-                and (not linked_salary or (target is not None
-                     and cf.reference_event_id == target.last_occurrence_event_id))
+                cf.category == category and cf.amount > 0 and cf.flow_date >= effective
+                and (cf.source == "recurring_projection" or any(_belongs_to_series(cf, series) for series in ended))
+                and (survivor is None or not _belongs_to_series(cf, survivor))
             )]
+            if survivor is not None and f.amount != survivor.typical_amount:
+                flows = [
+                    replace(cf, amount=fx.convert(f.amount, survivor.currency, home_currency, cf.flow_date,
+                                                 event_id=survivor.last_occurrence_event_id), original_amount=f.amount)
+                    if cf.source == "recurring_projection" and cf.flow_date >= effective
+                    and cf.reference_event_id == survivor.last_occurrence_event_id
+                    and cf.original_amount == survivor.typical_amount else cf
+                    for cf in flows
+                ]
 
         elif f.fact_type == "salary_reduction" and f.amount is not None:
             category = f.target_category or "salary"
-            reduced_home = fx.convert(f.amount, f.currency or home_currency, home_currency, request_date)
+            series = _dominant_active_series(regular_series, category, request_date, linked)
             replaced_first = False
             new_flows = []
             for cf in sorted(flows, key=lambda c: c.flow_date):
                 if (not replaced_first and cf.category == category
                         and cf.source == "recurring_projection" and cf.amount > 0
-                        and reduced_home < cf.amount):
+                        and series is not None and _belongs_to_series(cf, series)):
+                    reduced_home = fx.convert(f.amount, f.currency or home_currency, home_currency, cf.flow_date)
+                    if reduced_home >= cf.amount:
+                        new_flows.append(cf)
+                        continue
                     # A "reduction" fact must actually reduce the amount.
                     # If the detected series (built from settled history) is
                     # already at or below the stated figure -- e.g. a later
@@ -310,16 +375,20 @@ def apply_facts_to_flows(
             # every future occurrence -- only the single upcoming payment
             # this message is about.
             category = f.target_category or "salary"
+            series = _dominant_active_series(regular_series, category, request_date, linked)
             upcoming = sorted(
                 [cf for cf in flows if cf.category == category and cf.source == "recurring_projection"
-                 and cf.amount > 0 and cf.flow_date > request_date],
+                 and cf.amount > 0 and cf.flow_date > request_date and series is not None
+                 and _belongs_to_series(cf, series)],
                 key=lambda c: c.flow_date,
             )
             if upcoming and upcoming[0].flow_date != f.effective_date and request_date < f.effective_date <= window_end:
                 target = upcoming[0]
                 flows = [cf for cf in flows if cf is not target]
                 flows.append(CashFlow(
-                    flow_date=f.effective_date, amount=target.amount, category=target.category,
+                    flow_date=f.effective_date,
+                    amount=fx.convert(target.original_amount, target.original_currency, home_currency, f.effective_date),
+                    category=target.category,
                     description=target.description + " (date corrected per message)", event_id=None,
                     source="recurring_projection", flexibility=target.flexibility,
                     minimum_allowed_amount=target.minimum_allowed_amount,
@@ -340,6 +409,7 @@ def apply_facts_to_flows(
             # match against, so the loop below updates nothing and falls
             # through to the creation path.
             target_series = _dominant_active_series(regular_series, category, effective, linked)
+            anchor = payroll_anchors.get(f.related_event_id, f.related_event_id)
             single_payday = f.recurs_monthly is False and f.effective_date is not None
             if single_payday and not request_date < effective <= window_end:
                 continue
@@ -394,7 +464,7 @@ def apply_facts_to_flows(
                     description=f"Confirmed salary per message ({f.message_id})",
                     event_id=None, source="recurring_projection", flexibility="fixed",
                     minimum_allowed_amount=None, original_amount=f.amount,
-                    original_currency=f.currency or home_currency, reference_event_id=None,
+                    original_currency=f.currency or home_currency, reference_event_id=anchor,
                 ))
                 # Older typed salary-change callers express an ongoing series
                 # update. CSV extraction explicitly distinguishes a single payment.
@@ -402,11 +472,12 @@ def apply_facts_to_flows(
                     next_date = add_months(effective, 1)
                     while next_date <= window_end:
                         flows.append(CashFlow(
-                            flow_date=next_date, amount=home_amount, category=category,
+                            flow_date=next_date, amount=fx.convert(f.amount, f.currency or home_currency,
+                                                                 home_currency, next_date), category=category,
                             description=f"Salary resuming, projected continuation (message {f.message_id})",
                             event_id=None, source="recurring_projection", flexibility="fixed",
                             minimum_allowed_amount=None, original_amount=f.amount,
-                            original_currency=f.currency or home_currency, reference_event_id=None,
+                            original_currency=f.currency or home_currency, reference_event_id=anchor,
                         ))
                         next_date = add_months(next_date, 1)
 
@@ -414,6 +485,8 @@ def apply_facts_to_flows(
             settle = f.settlement_date or f.effective_date
             if settle is not None and request_date < settle <= window_end:
                 home_amount = fx.convert(f.amount, f.currency or home_currency, home_currency, settle)
+                series = _linked_salary_series(regular_series, linked) if f.recurs_monthly else None
+                anchor = series.last_occurrence_event_id if series else f.related_event_id
                 if linked is None or linked.amount <= 0:
                     flows.append(CashFlow(
                         flow_date=settle, amount=home_amount,
@@ -421,7 +494,8 @@ def apply_facts_to_flows(
                         description=f"Confirmed future income (message {f.message_id})",
                         event_id=None, source="recurring_projection" if f.recurs_monthly else "confirmed_income",
                         flexibility="fixed", minimum_allowed_amount=None, original_amount=f.amount,
-                        original_currency=f.currency or home_currency, reference_event_id=None,
+                        original_currency=f.currency or home_currency,
+                        reference_event_id=anchor if f.recurs_monthly else None,
                     ))
                 # Confirmation of one payment is not evidence of a cadence.
                 if f.recurs_monthly and _dominant_active_series(
@@ -430,12 +504,13 @@ def apply_facts_to_flows(
                     next_date = add_months(settle, 1)
                     while next_date <= window_end:
                         flows.append(CashFlow(
-                            flow_date=next_date, amount=home_amount,
+                            flow_date=next_date, amount=fx.convert(f.amount, f.currency or home_currency,
+                                                                 home_currency, next_date),
                             category=f.target_category or "salary",
                             description=f"Confirmed future income, projected continuation (message {f.message_id})",
                             event_id=None, source="recurring_projection", flexibility="fixed",
                             minimum_allowed_amount=None, original_amount=f.amount,
-                            original_currency=f.currency or home_currency, reference_event_id=None,
+                            original_currency=f.currency or home_currency, reference_event_id=anchor,
                         ))
                         next_date = add_months(next_date, 1)
 

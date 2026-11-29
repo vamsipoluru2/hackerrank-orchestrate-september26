@@ -376,10 +376,12 @@ subject context for every input; no foreign IDs are resolved from any store.
 The example's lowest balance after this purchase and the supplied expense is
 INR 15,000, above the INR 10,000 reserve. `amount_safe_to_pay` is capped at the
 requested INR 15,000; it is not a new name for the website's uncapped headroom.
-For a wait decision, expose whether its actual final payment meets the requested
-deadline. Preserve the engine's soft deadline ranking; do not report a late
-capacity date as an on-time recommendation. `completes_by_deadline` is false if
-there is no plan, including the negative case below.
+A wait decision includes a payment only when it meets the requested deadline.
+If capacity is first reached after the deadline, the engine returns
+`affordable_later` with the informational `earliest_date_for_full_payment`,
+`not_recommended`, an empty `payment_plan`, and
+`completes_by_deadline: false`. The response includes
+`desired_completion_date_not_met` and the planner receives no late payment option.
 
 ### Valid unfavorable decision: still HTTP 200
 
