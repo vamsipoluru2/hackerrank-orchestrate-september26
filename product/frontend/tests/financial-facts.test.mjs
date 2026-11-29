@@ -46,7 +46,7 @@ test('forecast service errors are explicitly distinct from input issues and nega
   assert.match(html, /Forecast unavailable/); assert.match(html, /timed out/); assert.match(html, /No legacy fallback/)
   assert.match(html, /not a/); assert.match(html, /Check forecast history/)
 })
-const profile = { homeCurrency: 'INR', currentBalance: '50000.00', minimumReserve: '10000.00', balanceAsOfDate: '2026-10-19', balanceBasis: facts.BASIS, financialProfileConfirmed: true, expenseCoverageConfirmed: true, expectedDebitsCompleteThrough: '2027-01-17' }
+const profile = { homeCurrency: 'INR', currentBalance: '50000.00', minimumReserve: '10000.00', balanceAsOfDate: '2026-10-19', balanceBasis: facts.BASIS, financialProfileConfirmed: true, expenseCoverageConfirmed: true, expectedDebitsCompleteThrough: '2027-01-17', weeklyEssentialAllowance: '0.00' }
 const record = { id: 7, kind: 'BILL', label: 'Synthetic bill', amount: '20000.00', dueDate: '2026-10-20', status: 'UPCOMING', settlementDate: null, currency: null, cashState: null, confirmation: null, incomeKind: null, includedInOpeningBalance: null, balanceInclusionCurrent: false }
 test('decimal text preserves cents beyond binary floating-point precision', () => {
   assert.equal(facts.decimal('99999999999999999.99'), '99999999999999999.99')
@@ -92,6 +92,35 @@ test('coverage distinguishes unknown, invalidated, short and confirmed declarati
   assert.match(facts.coverageState({ ...profile, expenseCoverageConfirmed: false }, '2026-10-19'), /financial edits/)
   assert.match(facts.coverageState({ ...profile, expectedDebitsCompleteThrough: '2027-01-16' }, '2026-10-19'), /reconfirmation/)
   assert.match(facts.coverageState(profile, '2026-10-19'), /Confirmed through/)
+})
+test('essential allowance is explicit and older confirmations cannot unlock purchase evaluation', () => {
+  const incomplete = { ...profile, weeklyEssentialAllowance: null }
+  assert.equal(facts.hasEssentialCoverage(incomplete, '2026-10-19'), false)
+  assert.equal(facts.hasEssentialCoverage(profile, '2026-10-19'), true)
+  assert.equal(facts.hasEssentialCoverage(profile, '2026-10-20'), false)
+  assert.throws(() => facts.coveragePayload('2027-01-17', true, ''), /explicitly enter 0/)
+  assert.equal(facts.coveragePayload('2027-01-17', true, '0').weeklyEssentialAllowance, '0')
+  assert.equal(facts.coveragePayload('2027-01-17', false, '').weeklyEssentialAllowance, null)
+  const markup = renderToStaticMarkup(React.createElement(Panel, { profile: incomplete, records: [], api: async () => null, refresh: async () => {} }))
+  assert.match(markup, /Confirm essential expense coverage/)
+  assert.match(markup, /<button[^>]*disabled=""[^>]*>Evaluate and save forecast/)
+})
+test('a late or archived date is shown as informational without payment instructions', () => {
+  const summary = {
+    id: 'synthetic', evaluatedAt: '2026-10-20T10:00:00Z', contractVersion: '1.0', engineVersion: 'structured-v1.1.0',
+    purchase: { item_name: 'Equipment', requested_amount: '15000.00', request_date: '2026-10-20', desired_completion_date: '2026-10-25' },
+    result: { forecast_end_date: '2027-01-18', warnings: [], limitations: [],
+      planner: { choice: 'earliest', payment_date: '2026-10-30', source: 'offline' },
+      decision: { currency: 'INR', amount_safe_to_pay: '3000.00', affordability_status: 'affordable_later',
+        earliest_date_for_full_payment: '2026-10-30', completes_by_deadline: false, decision_explanation: 'Pay on October 30.' } },
+  }
+  const late = renderToStaticMarkup(React.createElement(ForecastResult, { summary }))
+  assert.match(late, /conditional estimate/); assert.match(late, /2026-10-30/)
+  assert.doesNotMatch(late, /Pay on October 30|Recommended payment date/)
+  summary.result.decision.completes_by_deadline = true
+  const archived = renderToStaticMarkup(React.createElement(ForecastResult, { summary, archived: true }))
+  assert.match(archived, /run a new forecast/)
+  assert.doesNotMatch(archived, /Pay on October 30|Recommended payment date/)
 })
 test('ready requires complete saved snapshot, not merely a ready label', () => {
   assert.equal(facts.readinessText({ outcome: 'ready', snapshot: {}, missingInputs: [] }), 'Financial details complete')
@@ -147,5 +176,28 @@ test('actual API helper exposes structured field errors and keeps genuine 403 di
     await assert.rejects(api('/test'), error => error instanceof facts.FactsError && error.fields[0].path === 'settlementDate')
     globalThis.fetch = async () => new Response('', { status: 403 })
     await assert.rejects(api('/test'), /403/)
+  } finally { globalThis.fetch = original }
+})
+
+test('parallel expired requests share one refresh and retry their original requests', async () => {
+  const original = globalThis.fetch
+  const calls = []
+  let active = false
+  globalThis.fetch = async (path, init) => {
+    calls.push(path)
+    if (path === '/api/auth/csrf') return Response.json({ token: 'csrf-fixture' })
+    if (path === '/api/auth/refresh') {
+      assert.equal(init.method, 'POST')
+      assert.equal(init.headers['X-XSRF-TOKEN'], 'csrf-fixture')
+      active = true
+      return new Response(null, { status: 204 })
+    }
+    return active ? Response.json({ path })
+      : new Response(null, { status: 401, headers: { 'X-BOW-Refresh': 'required' } })
+  }
+  try {
+    const results = await Promise.all([api('/api/profile'), api('/api/records')])
+    assert.deepEqual(results, [{ path: '/api/profile' }, { path: '/api/records' }])
+    assert.equal(calls.filter(path => path === '/api/auth/refresh').length, 1)
   } finally { globalThis.fetch = original }
 })

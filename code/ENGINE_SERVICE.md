@@ -15,6 +15,23 @@ Waitress 3.0.2 serves HTTP on Windows without a debug server. All runtime
 dependencies, including transitive packages, are pinned in requirements-service.txt.
 The offline calculation/CSV suite still needs no external dependencies.
 
+### Choose a purchase-planning model
+
+Set `PLANNER_MODE=live` to let a model choose among payment options already
+verified by the engine. Use `PLANNER_PROVIDER=anthropic` (the default),
+`ANTHROPIC_API_KEY`, and an optional `PLANNER_MODEL` to call an Anthropic model.
+The service calls Anthropic over HTTPS using Python's standard library.
+
+To use a local model, start llama.cpp on loopback and set
+`PLANNER_PROVIDER=llama_cpp`, `PLANNER_LOCAL_URL` to its HTTP origin, and
+`PLANNER_MODEL` to the model alias supplied to llama.cpp. The local provider
+uses the server's chat completions endpoint and needs no cloud API key.
+Restart the Python engine to apply configuration changes.
+
+`PLANNER_MODE=offline` uses a rule-based policy. To compare either provider
+with that policy on synthetic options, see the
+[purchase planner benchmark](evaluation/PLANNER_MODEL_COMPARISON.md).
+
 ```powershell
 python -m venv .venv-engine
 .\.venv-engine\Scripts\python.exe -m pip install -r code/requirements-service.txt

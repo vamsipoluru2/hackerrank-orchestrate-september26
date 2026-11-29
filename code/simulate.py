@@ -48,7 +48,7 @@ class Timeline:
     minimum_balance_to_keep: Decimal
     # Sorted list of (date, cashflows on that date), date > request_date, date <= window_end
     grouped_flows: List[Tuple[date, List[CashFlow]]]
-    # Legacy CSV keeps daily netting. Structured callers opt into debit-first checks.
+    # Callers choose whether same-day credits can offset debits before settlement.
     debits_before_credits: bool = False
 
     def checkpoints(self) -> List[Tuple[date, Decimal]]:
@@ -121,6 +121,8 @@ def earliest_date_for_full_payment(
     every remaining day of the forecast window. None if no such date exists
     within the window."""
     points = timeline.checkpoints()
+    if any(balance < timeline.minimum_balance_to_keep for _, balance in points):
+        return None
     if timeline.debits_before_credits:
         # A discretionary purchase can follow settled credits that day, but
         # earlier obligations must remain safe before those credits arrive.
@@ -165,9 +167,12 @@ def is_payment_schedule_safe(
     (request_244): an installment schedule with a payment past window_end
     was silently accepted because the date fell outside every checkpoint
     this function iterates, so it was never actually evaluated."""
-    if any(d > timeline.window_end for d, _ in payments):
+    if any(not timeline.request_date <= day <= timeline.window_end or amount <= 0
+           for day, amount in payments):
         return False
     points = timeline.checkpoints()
+    if points[-1][0] < timeline.window_end:
+        points.append((timeline.window_end, points[-1][1]))
     by_date: Dict[date, Decimal] = {}
     for d, amt in payments:
         by_date[d] = by_date.get(d, Decimal(0)) + amt
@@ -175,18 +180,19 @@ def is_payment_schedule_safe(
     cumulative_payment = Decimal(0)
     pay_dates_sorted = sorted(by_date.keys())
     pi = 0
+    previous_balance = timeline.starting_balance
     for index, (d, bal) in enumerate(points):
         before_credit = (timeline.debits_before_credits and index + 1 < len(points)
                          and points[index + 1][0] == d)
-        while pi < len(pay_dates_sorted) and (pay_dates_sorted[pi] < d or
-                (pay_dates_sorted[pi] == d and not before_credit)):
+        while pi < len(pay_dates_sorted) and pay_dates_sorted[pi] < d:
             cumulative_payment += by_date[pay_dates_sorted[pi]]
+            pi += 1
+            if previous_balance - cumulative_payment < timeline.minimum_balance_to_keep:
+                return False
+        if pi < len(pay_dates_sorted) and pay_dates_sorted[pi] == d and not before_credit:
+            cumulative_payment += by_date[d]
             pi += 1
         if bal - cumulative_payment < timeline.minimum_balance_to_keep:
             return False
-    # Any payment dates beyond the last checkpoint (shouldn't happen if
-    # caller kept payments within the window) still need folding in.
-    while pi < len(pay_dates_sorted):
-        cumulative_payment += by_date[pay_dates_sorted[pi]]
-        pi += 1
-    return True
+        previous_balance = bal
+    return pi == len(pay_dates_sorted)

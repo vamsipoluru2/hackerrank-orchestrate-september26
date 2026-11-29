@@ -113,6 +113,32 @@ def _find_all_dates(text: str) -> List[date]:
     return [d for _pos, d in found]
 
 
+def confirms_same_wallet_transfer(message: Message) -> bool:
+    """Recognize explicit bank confirmation of immediate movement inside available cash."""
+    if message.source_type not in {"bank", "financial_service"} or not message.related_event_id:
+        return False
+    text = message.message_text.casefold()
+    return bool(
+        re.search(r"\b(?:instant(?:aneous)?|immediate|simultaneous) transfer between your (?:two |own )?accounts\b", text)
+        and re.search(r"\bboth accounts (?:are|are already) included in (?:the|your) available (?:cash|balance)\b", text)
+        and not re.search(r"\b(?:not|no longer|delayed|delay|might|may|if)\b", text)
+    )
+
+
+def _has_monthly_payroll_evidence(message: Message, fact_type: str) -> bool:
+    """Classify continuation from the original notice, including for old cache entries."""
+    if fact_type not in {"confirmed_future_income", "salary_change"}:
+        return False
+    text = message.message_text.lower()
+    if any(phrase in text for phrase in ("one-time", "one time", "satu kali", "completed job only")):
+        return False
+    return any(phrase in text for phrase in (
+        "first salary", "gaji pertama", "continues monthly",
+        "monthly salary", "regular salary of", "gaji bulanan", "resumes on",
+        "confirmed base salary", "gaji pokok yang dikonfirmasi",
+    ))
+
+
 def _base(message: Message, fact_type: str, **kwargs) -> MessageFact:
     defaults = dict(
         message_id=message.message_id, user_id=message.user_id,
@@ -120,7 +146,7 @@ def _base(message: Message, fact_type: str, **kwargs) -> MessageFact:
         fact_type=fact_type, amount=None, currency=None, percentage_change=None,
         effective_date=None, settlement_date=None, target_category=None,
         confirmed=False, source_type=message.source_type, sent_at=message.sent_at,
-        confidence=0.85, note="",
+        confidence=0.85, note="", recurs_monthly=_has_monthly_payroll_evidence(message, fact_type),
     )
     defaults.update(kwargs)
     return MessageFact(**defaults)
@@ -147,7 +173,8 @@ def _rule_based_extract(message: Message) -> Optional[List[MessageFact]]:
         "your employment has ended", "hubungan kerja anda telah berakhir",
         "household employment record has ended", "sumber pendapatan kerja rumah tangga telah berakhir",
     )):
-        f = _base(message, "salary_end", confirmed=True, target_category="salary", confidence=0.9)
+        f = _base(message, "salary_end", confirmed=True, target_category="salary", confidence=0.9,
+                  effective_date=dates[0] if dates else None)
         facts.append(f)
         # "One household employment record has ended. The remaining
         # confirmed monthly salary is X" -- the going-forward amount for
@@ -378,6 +405,7 @@ def _from_cached_dict(message: Message, raw: dict) -> MessageFact:
         target_category=raw.get("target_category"), confirmed=bool(raw.get("confirmed", False)),
         source_type=message.source_type, sent_at=message.sent_at,
         confidence=float(raw.get("confidence", 0.5)), note=raw.get("note", ""),
+        recurs_monthly=_has_monthly_payroll_evidence(message, raw["fact_type"]),
     )
 
 

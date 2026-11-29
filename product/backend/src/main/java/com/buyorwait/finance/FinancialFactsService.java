@@ -65,8 +65,11 @@ public class FinancialFactsService {
     @Transactional(timeout = 5)
     public AppUser updateCoverage(Authentication auth, CoverageInput input) {
         FinancialDates.requireSupported(input.expectedDebitsCompleteThrough(), "expectedDebitsCompleteThrough");
+        if (Boolean.TRUE.equals(input.confirmedByUser()) && input.weeklyEssentialAllowance() == null)
+            throw new FinancialFactsException("weeklyEssentialAllowance", "confirm_allowance_or_explicit_zero");
         AppUser owner = writer(auth);
-        owner.confirmExpenseCoverage(input.expectedDebitsCompleteThrough(), input.confirmedByUser());
+        owner.confirmExpenseCoverage(input.expectedDebitsCompleteThrough(), input.confirmedByUser(),
+                input.weeklyEssentialAllowance() == null ? null : input.weeklyEssentialAllowance().value());
         return owner;
     }
     private AppUser reader(Authentication auth) {

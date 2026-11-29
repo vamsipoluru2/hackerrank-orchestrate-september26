@@ -8,6 +8,7 @@ export type ForecastSummary = {
   purchase: { item_name: string; requested_amount: string; request_date: string; desired_completion_date: string }
   result: {
     forecast_end_date: string; warnings: string[]; limitations: string[]
+    planner?: { choice: 'earliest' | 'deadline' | 'defer'; payment_date?: string; source: 'llm' | 'offline' }
     decision: { currency: string; amount_safe_to_pay: string; affordability_status: 'affordable_now' | 'affordable_later' | 'not_affordable'
       earliest_date_for_full_payment?: string; completes_by_deadline: boolean; decision_explanation: string }
   }
@@ -21,19 +22,28 @@ const assumptions: Record<string, string> = {
   supplied_data_only: 'Uses only the financial facts supplied in this snapshot.',
   no_recurrence_inference: 'No recurring income or expense inference.',
   full_payment_only: 'Full payment now or later only; no installments or spending cuts.',
+  ai_plan_unavailable: 'The planner could not return a verified choice. The affordability calculation is still shown.',
 }
-export function ForecastResult({ summary }: { summary: ForecastSummary }) {
+export function ForecastResult({ summary, archived = false }: { summary: ForecastSummary; archived?: boolean }) {
   const decision = summary.result.decision
+  const planner = summary.result.planner
+  const advisory = decision.affordability_status === 'affordable_later' && !decision.completes_by_deadline
+  const canShowRecommendation = !archived && !advisory
   return <article className="readiness" aria-label="Saved forecast decision">
     <p className="eyebrow">FORECAST DECISION · HISTORICAL SNAPSHOT</p><h3>{summary.purchase.item_name}: {statuses[decision.affordability_status]}</h3>
     <p>Evaluation recorded at <time dateTime={summary.evaluatedAt}>{new Date(summary.evaluatedAt).toLocaleString()}</time>. Balance observed / purchase requested: {summary.purchase.request_date}.</p>
     <p>This result describes the evaluated snapshot, not continuously current finances. No money was deducted and no payment was made.</p>
+    <p>The forecast depends on the recorded obligations and the essential expense coverage you confirmed.</p>
     <dl><dt>Safe to pay on the request date</dt><dd>{displayMoney(decision.amount_safe_to_pay, decision.currency)} (capped at the purchase price)</dd>
       <dt>Requested amount</dt><dd>{displayMoney(summary.purchase.requested_amount, decision.currency)}</dd>
       <dt>Earliest feasible full-payment date</dt><dd>{decision.earliest_date_for_full_payment ?? 'None within the forecast horizon'}</dd>
       <dt>Completion deadline</dt><dd>{summary.purchase.desired_completion_date} · {decision.completes_by_deadline ? 'Met by the forecast plan' : 'Not met by the forecast plan'}</dd>
       <dt>Forecast through</dt><dd>{summary.result.forecast_end_date}</dd></dl>
-    <p>{decision.decision_explanation}</p><h4>Assumptions and warnings</h4>
+    {canShowRecommendation && planner && <p><strong>{planner.source === 'llm' ? 'AI planner' : 'Offline preview'}</strong> · {planner.choice === 'defer' ? 'Defer this purchase.' : `Recommended payment date: ${planner.payment_date}.`}</p>}
+    {canShowRecommendation && <p>{decision.decision_explanation}</p>}
+    {advisory && <p>The later date is a conditional estimate. No payment recommendation meets the requested deadline.</p>}
+    {archived && <p>Review current essential expenses and run a new forecast before using a saved result.</p>}
+    <h4>Assumptions and warnings</h4>
     <ul>{[...summary.result.limitations, ...summary.result.warnings].map((code, index) => <li key={index}>{assumptions[code] ?? code.replaceAll('_', ' ')}</li>)}</ul>
     <small>Contract {summary.contractVersion} · Engine {summary.engineVersion}</small>
   </article>
@@ -55,7 +65,7 @@ export function ForecastHistory({ api, latestId }: { api: Api; latestId?: string
     return () => { active = false }
   }, [api, latestId])
   return <article className="panel" id="forecast-history"><h2>Forecast decision history</h2>
-    <p>Latest 20 saved forecasts. These are historical evaluations, separate from legacy balance checks.</p>
+    <p>Latest 20 saved forecasts, with the inputs and assumptions used at the time.</p>
     {busy && <p role="status">Loading forecast history…</p>}{error && <p className="form-error" role="alert">{error}</p>}
     {!busy && !error && rows.length === 0 && <p>No forecast decisions saved yet.</p>}
     {rows.map(row => <div className="fact-record" key={row.id}><strong>{row.purchase.item_name}</strong><p>{statuses[row.result.decision.affordability_status]} · {displayMoney(row.purchase.requested_amount, row.result.decision.currency)} · {new Date(row.evaluatedAt).toLocaleString()}</p>
@@ -65,6 +75,6 @@ export function ForecastHistory({ api, latestId }: { api: Api; latestId?: string
         catch { setError('Could not load this saved forecast. It may no longer be accessible.') }
         finally { setBusy(false) }
       }}>View saved forecast</button></div>)}
-    {selected && <><button className="button secondary" type="button" onClick={() => setSelected(null)}>Close saved forecast</button><ForecastResult summary={selected.summary} /></>}
+    {selected && <><button className="button secondary" type="button" onClick={() => setSelected(null)}>Close saved forecast</button><ForecastResult summary={selected.summary} archived /></>}
   </article>
 }

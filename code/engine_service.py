@@ -22,6 +22,7 @@ ENDPOINT = "/internal/engine/v1/decisions"
 MAX_RESPONSE_BYTES = 512 * 1024
 MAX_EVALUATIONS = 2
 EVALUATION_SECONDS = 1.5
+MAX_EVALUATION_SECONDS = 12
 
 
 class CapacityExhausted(Exception):
@@ -39,7 +40,7 @@ class ServiceFailure(Exception):
 def _evaluate_child(connection, snapshot):
     """Only fixed failure markers cross the worker boundary, never exception text."""
     try:
-        result = evaluate_snapshot(snapshot)
+        result = evaluate_snapshot(snapshot, planner_mode=os.environ.get("PLANNER_MODE", "off"))
         payload = json.dumps(result, allow_nan=False, ensure_ascii=True).encode("utf-8")
         if len(payload) > MAX_RESPONSE_BYTES:
             raise ServiceFailure()
@@ -56,16 +57,26 @@ def _evaluate_child(connection, snapshot):
 class IsolatedEvaluator:
     def __init__(self, *, capacity=MAX_EVALUATIONS, timeout=EVALUATION_SECONDS,
                  worker=_evaluate_child):
-        if not 1 <= capacity <= MAX_EVALUATIONS or not 0 < timeout <= EVALUATION_SECONDS:
-            raise ValueError("Execution limits may only be tightened.")
+        if not 1 <= capacity <= MAX_EVALUATIONS or not 0 < timeout <= MAX_EVALUATION_SECONDS:
+            raise ValueError("Execution limits exceed permitted bounds.")
         self._slots = threading.BoundedSemaphore(capacity)
         self._timeout = timeout
         self._worker = worker
         self._context = multiprocessing.get_context("spawn")
+        self._subjects = set()
+        self._subject_lock = threading.Lock()
 
     def evaluate(self, snapshot):
         if not self._slots.acquire(blocking=False):
             raise CapacityExhausted()
+        subject = snapshot.get("subject_ref") if isinstance(snapshot, dict) else None
+        subject = subject if isinstance(subject, str) and 0 < len(subject) <= 128 else None
+        if subject:
+            with self._subject_lock:
+                if subject in self._subjects:
+                    self._slots.release()
+                    raise CapacityExhausted()
+                self._subjects.add(subject)
         receiving, sending = self._context.Pipe(duplex=False)
         process = self._context.Process(target=self._worker, args=(sending, snapshot), daemon=True)
         stopped = False
@@ -106,6 +117,9 @@ class IsolatedEvaluator:
             else:
                 stopped = True
             if stopped:
+                if subject:
+                    with self._subject_lock:
+                        self._subjects.remove(subject)
                 self._slots.release()
             # If the OS cannot reap a worker, retain its capacity slot (fail closed).
 
@@ -213,8 +227,12 @@ def main():
     except ValueError:
         raise SystemExit("ENGINE_PORT must be an integer between 1024 and 65535.") from None
     # The host is intentionally not configurable. No debug server, reloader or CORS.
-    serve(create_app(), host="127.0.0.1", port=port, threads=4, connection_limit=16,
-          backlog=16, channel_timeout=10, cleanup_interval=1,
+    mode = os.environ.get("PLANNER_MODE", "off")
+    if mode not in {"off", "offline", "live"}:
+        raise SystemExit("PLANNER_MODE must be off, offline or live.")
+    timeout = MAX_EVALUATION_SECONDS if mode == "live" else EVALUATION_SECONDS
+    serve(create_app(evaluator=IsolatedEvaluator(timeout=timeout)), host="127.0.0.1", port=port,
+          threads=4, connection_limit=16, backlog=16, channel_timeout=15, cleanup_interval=1,
           max_request_body_size=MAX_BYTES, max_request_header_size=16 * 1024,
           expose_tracebacks=False, clear_untrusted_proxy_headers=True,
           ident="BuyOrWaitEngine")

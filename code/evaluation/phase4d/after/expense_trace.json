@@ -1,0 +1,2370 @@
+[
+  {
+    "id": "D02-01",
+    "visible": {
+      "entry_point": "csv",
+      "events": [
+        {
+          "amount": "980.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 0",
+          "direction": "debit",
+          "event_date": "2026-03-02",
+          "event_id": "market-0",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-02",
+          "status": "settled"
+        },
+        {
+          "amount": "1470.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 1",
+          "direction": "debit",
+          "event_date": "2026-03-07",
+          "event_id": "market-1",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-07",
+          "status": "settled"
+        },
+        {
+          "amount": "2110.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 2",
+          "direction": "debit",
+          "event_date": "2026-03-10",
+          "event_id": "market-2",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-10",
+          "status": "settled"
+        },
+        {
+          "amount": "720.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 3",
+          "direction": "debit",
+          "event_date": "2026-03-16",
+          "event_id": "market-3",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-16",
+          "status": "settled"
+        },
+        {
+          "amount": "1915.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 4",
+          "direction": "debit",
+          "event_date": "2026-03-22",
+          "event_id": "market-4",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-22",
+          "status": "settled"
+        },
+        {
+          "amount": "1200.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 5",
+          "direction": "debit",
+          "event_date": "2026-03-28",
+          "event_id": "market-5",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-28",
+          "status": "settled"
+        },
+        {
+          "amount": "1250.00",
+          "category": "utilities",
+          "currency": "INR",
+          "description": "April phone bill",
+          "direction": "debit",
+          "event_date": "2026-03-31",
+          "event_id": "phone",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-04-04",
+          "status": "scheduled"
+        },
+        {
+          "amount": "13000.00",
+          "category": "salary",
+          "currency": "INR",
+          "description": "Confirmed April salary",
+          "direction": "credit",
+          "event_date": "2026-03-31",
+          "event_id": "payroll",
+          "event_type": "income",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-04-21",
+          "status": "scheduled"
+        }
+      ],
+      "exchange_rates": [],
+      "messages": [],
+      "payment_options": [],
+      "profile": {
+        "current_available_balance": "32000.00",
+        "expense_categories_to_protect": "groceries|utilities",
+        "expense_categories_user_is_willing_to_reduce": "",
+        "expense_categories_user_is_willing_to_stop": "",
+        "financial_priorities": "emergency_savings",
+        "home_currency": "INR",
+        "max_installment_months": "",
+        "minimum_balance_to_keep": "10000.00",
+        "payment_methods_user_will_consider": "full_payment"
+      },
+      "purchase": {
+        "allows_partial_payment": false,
+        "desired_completion_date": "2026-05-16",
+        "request_date": "2026-04-01",
+        "request_text": "Can I complete this equipment purchase by my deadline?",
+        "request_type": "purchase",
+        "requested_amount": "19000.00"
+      },
+      "request_id": "D02-01"
+    },
+    "reference_evidence": {
+      "change_rules": {},
+      "contractual_events": [
+        {
+          "amount": "1250.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-04",
+          "direction": "debit",
+          "id": "phone"
+        },
+        {
+          "amount": "13000.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-21",
+          "direction": "credit",
+          "id": "payroll",
+          "income_kind": "salary"
+        }
+      ],
+      "missing_information": [],
+      "realized_events": [
+        {
+          "amount": "1920.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-03",
+          "direction": "debit",
+          "id": "observed-0"
+        },
+        {
+          "amount": "2560.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-07",
+          "direction": "debit",
+          "id": "observed-1"
+        },
+        {
+          "amount": "1120.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-12",
+          "direction": "debit",
+          "id": "observed-2"
+        },
+        {
+          "amount": "2380.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-19",
+          "direction": "debit",
+          "id": "observed-3"
+        },
+        {
+          "amount": "940.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-29",
+          "direction": "debit",
+          "id": "observed-4"
+        },
+        {
+          "amount": "3080.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-05-16",
+          "direction": "debit",
+          "id": "observed-5"
+        },
+        {
+          "amount": "2010.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-06-08",
+          "direction": "debit",
+          "id": "observed-6"
+        },
+        {
+          "amount": "1480.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-06-21",
+          "direction": "debit",
+          "id": "observed-7"
+        }
+      ],
+      "reasoning": "Only the old receipts and announced bill and salary were known at the decision. Later grocery receipts are a realized spending path for hindsight safety and amount scoring."
+    },
+    "expected": {
+      "acceptable_recommendations": [
+        {
+          "affordability_status": "not_affordable",
+          "payment_plan": [],
+          "recommended_payment_method": "not_recommended",
+          "spending_changes_needed": []
+        }
+      ],
+      "amount_safe_to_pay": "12770.00",
+      "balance_trace": [
+        [
+          "2026-04-01",
+          "32000.00",
+          "32000.00"
+        ],
+        [
+          "2026-04-03",
+          "30080.00",
+          "30080.00"
+        ],
+        [
+          "2026-04-04",
+          "28830.00",
+          "28830.00"
+        ],
+        [
+          "2026-04-07",
+          "26270.00",
+          "26270.00"
+        ],
+        [
+          "2026-04-12",
+          "25150.00",
+          "25150.00"
+        ],
+        [
+          "2026-04-19",
+          "22770.00",
+          "22770.00"
+        ],
+        [
+          "2026-04-21",
+          "22770.00",
+          "35770.00"
+        ],
+        [
+          "2026-04-29",
+          "34830.00",
+          "34830.00"
+        ],
+        [
+          "2026-05-16",
+          "31750.00",
+          "31750.00"
+        ],
+        [
+          "2026-06-08",
+          "29740.00",
+          "29740.00"
+        ],
+        [
+          "2026-06-21",
+          "28260.00",
+          "28260.00"
+        ],
+        [
+          "2026-06-30",
+          "28260.00",
+          "28260.00"
+        ]
+      ],
+      "earliest_date_for_full_payment": null,
+      "outcome": "completed"
+    },
+    "projected_flows": [
+      {
+        "flow_date": "2026-04-04",
+        "amount": "-1250.00",
+        "category": "utilities",
+        "description": "April phone bill",
+        "event_id": "phone",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "1250.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-04-21",
+        "amount": "13000.00",
+        "category": "salary",
+        "description": "Confirmed April salary",
+        "event_id": "payroll",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "13000.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      }
+    ],
+    "forecast_timeline": {
+      "minimum_balance": "30750.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "32000.00",
+          "32000.00"
+        ],
+        [
+          "2026-04-04",
+          "30750.00",
+          "30750.00"
+        ],
+        [
+          "2026-04-21",
+          "30750.00",
+          "43750.00"
+        ],
+        [
+          "2026-06-30",
+          "43750.00",
+          "43750.00"
+        ]
+      ]
+    },
+    "reference_timeline": {
+      "minimum_balance": "22770.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "32000.00",
+          "32000.00"
+        ],
+        [
+          "2026-04-03",
+          "30080.00",
+          "30080.00"
+        ],
+        [
+          "2026-04-04",
+          "28830.00",
+          "28830.00"
+        ],
+        [
+          "2026-04-07",
+          "26270.00",
+          "26270.00"
+        ],
+        [
+          "2026-04-12",
+          "25150.00",
+          "25150.00"
+        ],
+        [
+          "2026-04-19",
+          "22770.00",
+          "22770.00"
+        ],
+        [
+          "2026-04-21",
+          "22770.00",
+          "35770.00"
+        ],
+        [
+          "2026-04-29",
+          "34830.00",
+          "34830.00"
+        ],
+        [
+          "2026-05-16",
+          "31750.00",
+          "31750.00"
+        ],
+        [
+          "2026-06-08",
+          "29740.00",
+          "29740.00"
+        ],
+        [
+          "2026-06-21",
+          "28260.00",
+          "28260.00"
+        ],
+        [
+          "2026-06-30",
+          "28260.00",
+          "28260.00"
+        ]
+      ]
+    },
+    "prediction": {
+      "outcome": "completed",
+      "decision": {
+        "amount_safe_to_pay": "19000",
+        "affordability_status": "affordable_now",
+        "recommended_payment_method": "full_payment",
+        "payment_plan": [
+          {
+            "date": "2026-04-01",
+            "amount": "19000"
+          }
+        ],
+        "earliest_date_for_full_payment": "2026-04-01",
+        "spending_changes_needed": [],
+        "decision_explanation": "Confirm additional protected groceries costs before using this amount or any listed schedule. The result is conditional on verified expense coverage. Pay INR 19,000 today. This leaves at least INR 10,000 available over the next 90 days."
+      }
+    },
+    "validation": {
+      "invalid_output": false,
+      "production": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": true,
+        "minimum_balance_seen": "11750.00",
+        "safe_amount_matches_replay": true,
+        "overstates_capacity": false
+      },
+      "independent": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": false,
+        "minimum_balance_seen": "3770.00",
+        "safe_amount_matches_replay": false,
+        "overstates_capacity": true
+      }
+    },
+    "grocery_observation_window": {
+      "start_inclusive": "2026-02-05",
+      "end_inclusive": "2026-04-01",
+      "receipts": [
+        {
+          "amount": "980.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 0",
+          "direction": "debit",
+          "event_date": "2026-03-02",
+          "event_id": "market-0",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-02",
+          "status": "settled"
+        },
+        {
+          "amount": "1470.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 1",
+          "direction": "debit",
+          "event_date": "2026-03-07",
+          "event_id": "market-1",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-07",
+          "status": "settled"
+        },
+        {
+          "amount": "2110.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 2",
+          "direction": "debit",
+          "event_date": "2026-03-10",
+          "event_id": "market-2",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-10",
+          "status": "settled"
+        },
+        {
+          "amount": "720.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 3",
+          "direction": "debit",
+          "event_date": "2026-03-16",
+          "event_id": "market-3",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-16",
+          "status": "settled"
+        },
+        {
+          "amount": "1915.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 4",
+          "direction": "debit",
+          "event_date": "2026-03-22",
+          "event_id": "market-4",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-22",
+          "status": "settled"
+        },
+        {
+          "amount": "1200.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 5",
+          "direction": "debit",
+          "event_date": "2026-03-28",
+          "event_id": "market-5",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-28",
+          "status": "settled"
+        }
+      ],
+      "observed_receipts": 6,
+      "observed_week_totals": {
+        "0": "1200.00",
+        "1": "1915.00",
+        "2": "720.00",
+        "3": "3580.00",
+        "4": "980.00"
+      },
+      "unobserved_weeks": [
+        5,
+        6,
+        7
+      ],
+      "known_future_groceries": []
+    }
+  },
+  {
+    "id": "D02-02",
+    "visible": {
+      "entry_point": "csv",
+      "events": [
+        {
+          "amount": "1050.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 0",
+          "direction": "debit",
+          "event_date": "2026-03-02",
+          "event_id": "market-0",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-02",
+          "status": "settled"
+        },
+        {
+          "amount": "1540.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 1",
+          "direction": "debit",
+          "event_date": "2026-03-07",
+          "event_id": "market-1",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-07",
+          "status": "settled"
+        },
+        {
+          "amount": "2180.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 2",
+          "direction": "debit",
+          "event_date": "2026-03-10",
+          "event_id": "market-2",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-10",
+          "status": "settled"
+        },
+        {
+          "amount": "790.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 3",
+          "direction": "debit",
+          "event_date": "2026-03-16",
+          "event_id": "market-3",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-16",
+          "status": "settled"
+        },
+        {
+          "amount": "1985.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 4",
+          "direction": "debit",
+          "event_date": "2026-03-22",
+          "event_id": "market-4",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-22",
+          "status": "settled"
+        },
+        {
+          "amount": "1270.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 5",
+          "direction": "debit",
+          "event_date": "2026-03-28",
+          "event_id": "market-5",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-28",
+          "status": "settled"
+        },
+        {
+          "amount": "1250.00",
+          "category": "utilities",
+          "currency": "INR",
+          "description": "April phone bill",
+          "direction": "debit",
+          "event_date": "2026-03-31",
+          "event_id": "phone",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-04-04",
+          "status": "scheduled"
+        },
+        {
+          "amount": "13000.00",
+          "category": "salary",
+          "currency": "INR",
+          "description": "Confirmed April salary",
+          "direction": "credit",
+          "event_date": "2026-03-31",
+          "event_id": "payroll",
+          "event_type": "income",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-04-22",
+          "status": "scheduled"
+        }
+      ],
+      "exchange_rates": [],
+      "messages": [],
+      "payment_options": [],
+      "profile": {
+        "current_available_balance": "33250.00",
+        "expense_categories_to_protect": "groceries|utilities",
+        "expense_categories_user_is_willing_to_reduce": "",
+        "expense_categories_user_is_willing_to_stop": "",
+        "financial_priorities": "emergency_savings",
+        "home_currency": "INR",
+        "max_installment_months": "",
+        "minimum_balance_to_keep": "10000.00",
+        "payment_methods_user_will_consider": "full_payment"
+      },
+      "purchase": {
+        "allows_partial_payment": false,
+        "desired_completion_date": "2026-05-16",
+        "request_date": "2026-04-01",
+        "request_text": "Can I complete this equipment purchase by my deadline?",
+        "request_type": "purchase",
+        "requested_amount": "20500.00"
+      },
+      "request_id": "D02-02"
+    },
+    "reference_evidence": {
+      "change_rules": {},
+      "contractual_events": [
+        {
+          "amount": "1250.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-04",
+          "direction": "debit",
+          "id": "phone"
+        },
+        {
+          "amount": "13000.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-22",
+          "direction": "credit",
+          "id": "payroll",
+          "income_kind": "salary"
+        }
+      ],
+      "missing_information": [],
+      "realized_events": [
+        {
+          "amount": "1975.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-03",
+          "direction": "debit",
+          "id": "observed-0"
+        },
+        {
+          "amount": "2623.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-07",
+          "direction": "debit",
+          "id": "observed-1"
+        },
+        {
+          "amount": "1191.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-12",
+          "direction": "debit",
+          "id": "observed-2"
+        },
+        {
+          "amount": "2459.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-19",
+          "direction": "debit",
+          "id": "observed-3"
+        },
+        {
+          "amount": "1027.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-29",
+          "direction": "debit",
+          "id": "observed-4"
+        },
+        {
+          "amount": "3175.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-05-16",
+          "direction": "debit",
+          "id": "observed-5"
+        },
+        {
+          "amount": "2113.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-06-08",
+          "direction": "debit",
+          "id": "observed-6"
+        },
+        {
+          "amount": "1591.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-06-21",
+          "direction": "debit",
+          "id": "observed-7"
+        }
+      ],
+      "reasoning": "Only the old receipts and announced bill and salary were known at the decision. Later grocery receipts are a realized spending path for hindsight safety and amount scoring."
+    },
+    "expected": {
+      "acceptable_recommendations": [
+        {
+          "affordability_status": "not_affordable",
+          "payment_plan": [],
+          "recommended_payment_method": "not_recommended",
+          "spending_changes_needed": []
+        }
+      ],
+      "amount_safe_to_pay": "13752.00",
+      "balance_trace": [
+        [
+          "2026-04-01",
+          "33250.00",
+          "33250.00"
+        ],
+        [
+          "2026-04-03",
+          "31275.00",
+          "31275.00"
+        ],
+        [
+          "2026-04-04",
+          "30025.00",
+          "30025.00"
+        ],
+        [
+          "2026-04-07",
+          "27402.00",
+          "27402.00"
+        ],
+        [
+          "2026-04-12",
+          "26211.00",
+          "26211.00"
+        ],
+        [
+          "2026-04-19",
+          "23752.00",
+          "23752.00"
+        ],
+        [
+          "2026-04-22",
+          "23752.00",
+          "36752.00"
+        ],
+        [
+          "2026-04-29",
+          "35725.00",
+          "35725.00"
+        ],
+        [
+          "2026-05-16",
+          "32550.00",
+          "32550.00"
+        ],
+        [
+          "2026-06-08",
+          "30437.00",
+          "30437.00"
+        ],
+        [
+          "2026-06-21",
+          "28846.00",
+          "28846.00"
+        ],
+        [
+          "2026-06-30",
+          "28846.00",
+          "28846.00"
+        ]
+      ],
+      "earliest_date_for_full_payment": null,
+      "outcome": "completed"
+    },
+    "projected_flows": [
+      {
+        "flow_date": "2026-04-04",
+        "amount": "-1250.00",
+        "category": "utilities",
+        "description": "April phone bill",
+        "event_id": "phone",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "1250.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-04-22",
+        "amount": "13000.00",
+        "category": "salary",
+        "description": "Confirmed April salary",
+        "event_id": "payroll",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "13000.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      }
+    ],
+    "forecast_timeline": {
+      "minimum_balance": "32000.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "33250.00",
+          "33250.00"
+        ],
+        [
+          "2026-04-04",
+          "32000.00",
+          "32000.00"
+        ],
+        [
+          "2026-04-22",
+          "32000.00",
+          "45000.00"
+        ],
+        [
+          "2026-06-30",
+          "45000.00",
+          "45000.00"
+        ]
+      ]
+    },
+    "reference_timeline": {
+      "minimum_balance": "23752.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "33250.00",
+          "33250.00"
+        ],
+        [
+          "2026-04-03",
+          "31275.00",
+          "31275.00"
+        ],
+        [
+          "2026-04-04",
+          "30025.00",
+          "30025.00"
+        ],
+        [
+          "2026-04-07",
+          "27402.00",
+          "27402.00"
+        ],
+        [
+          "2026-04-12",
+          "26211.00",
+          "26211.00"
+        ],
+        [
+          "2026-04-19",
+          "23752.00",
+          "23752.00"
+        ],
+        [
+          "2026-04-22",
+          "23752.00",
+          "36752.00"
+        ],
+        [
+          "2026-04-29",
+          "35725.00",
+          "35725.00"
+        ],
+        [
+          "2026-05-16",
+          "32550.00",
+          "32550.00"
+        ],
+        [
+          "2026-06-08",
+          "30437.00",
+          "30437.00"
+        ],
+        [
+          "2026-06-21",
+          "28846.00",
+          "28846.00"
+        ],
+        [
+          "2026-06-30",
+          "28846.00",
+          "28846.00"
+        ]
+      ]
+    },
+    "prediction": {
+      "outcome": "completed",
+      "decision": {
+        "amount_safe_to_pay": "20500",
+        "affordability_status": "affordable_now",
+        "recommended_payment_method": "full_payment",
+        "payment_plan": [
+          {
+            "date": "2026-04-01",
+            "amount": "20500"
+          }
+        ],
+        "earliest_date_for_full_payment": "2026-04-01",
+        "spending_changes_needed": [],
+        "decision_explanation": "Confirm additional protected groceries costs before using this amount or any listed schedule. The result is conditional on verified expense coverage. Pay INR 20,500 today. This leaves at least INR 10,000 available over the next 90 days."
+      }
+    },
+    "validation": {
+      "invalid_output": false,
+      "production": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": true,
+        "minimum_balance_seen": "11500.00",
+        "safe_amount_matches_replay": true,
+        "overstates_capacity": false
+      },
+      "independent": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": false,
+        "minimum_balance_seen": "3252.00",
+        "safe_amount_matches_replay": false,
+        "overstates_capacity": true
+      }
+    },
+    "grocery_observation_window": {
+      "start_inclusive": "2026-02-05",
+      "end_inclusive": "2026-04-01",
+      "receipts": [
+        {
+          "amount": "1050.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 0",
+          "direction": "debit",
+          "event_date": "2026-03-02",
+          "event_id": "market-0",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-02",
+          "status": "settled"
+        },
+        {
+          "amount": "1540.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 1",
+          "direction": "debit",
+          "event_date": "2026-03-07",
+          "event_id": "market-1",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-07",
+          "status": "settled"
+        },
+        {
+          "amount": "2180.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 2",
+          "direction": "debit",
+          "event_date": "2026-03-10",
+          "event_id": "market-2",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-10",
+          "status": "settled"
+        },
+        {
+          "amount": "790.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 3",
+          "direction": "debit",
+          "event_date": "2026-03-16",
+          "event_id": "market-3",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-16",
+          "status": "settled"
+        },
+        {
+          "amount": "1985.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 4",
+          "direction": "debit",
+          "event_date": "2026-03-22",
+          "event_id": "market-4",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-22",
+          "status": "settled"
+        },
+        {
+          "amount": "1270.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 5",
+          "direction": "debit",
+          "event_date": "2026-03-28",
+          "event_id": "market-5",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-28",
+          "status": "settled"
+        }
+      ],
+      "observed_receipts": 6,
+      "observed_week_totals": {
+        "0": "1270.00",
+        "1": "1985.00",
+        "2": "790.00",
+        "3": "3720.00",
+        "4": "1050.00"
+      },
+      "unobserved_weeks": [
+        5,
+        6,
+        7
+      ],
+      "known_future_groceries": []
+    }
+  },
+  {
+    "id": "D02-03",
+    "visible": {
+      "entry_point": "csv",
+      "events": [
+        {
+          "amount": "1120.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 0",
+          "direction": "debit",
+          "event_date": "2026-03-02",
+          "event_id": "market-0",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-02",
+          "status": "settled"
+        },
+        {
+          "amount": "1610.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 1",
+          "direction": "debit",
+          "event_date": "2026-03-07",
+          "event_id": "market-1",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-07",
+          "status": "settled"
+        },
+        {
+          "amount": "2250.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 2",
+          "direction": "debit",
+          "event_date": "2026-03-10",
+          "event_id": "market-2",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-10",
+          "status": "settled"
+        },
+        {
+          "amount": "860.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 3",
+          "direction": "debit",
+          "event_date": "2026-03-16",
+          "event_id": "market-3",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-16",
+          "status": "settled"
+        },
+        {
+          "amount": "2055.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 4",
+          "direction": "debit",
+          "event_date": "2026-03-22",
+          "event_id": "market-4",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-22",
+          "status": "settled"
+        },
+        {
+          "amount": "1340.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 5",
+          "direction": "debit",
+          "event_date": "2026-03-28",
+          "event_id": "market-5",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-28",
+          "status": "settled"
+        },
+        {
+          "amount": "1250.00",
+          "category": "utilities",
+          "currency": "INR",
+          "description": "April phone bill",
+          "direction": "debit",
+          "event_date": "2026-03-31",
+          "event_id": "phone",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-04-04",
+          "status": "scheduled"
+        },
+        {
+          "amount": "13000.00",
+          "category": "salary",
+          "currency": "INR",
+          "description": "Confirmed April salary",
+          "direction": "credit",
+          "event_date": "2026-03-31",
+          "event_id": "payroll",
+          "event_type": "income",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-04-23",
+          "status": "scheduled"
+        }
+      ],
+      "exchange_rates": [],
+      "messages": [],
+      "payment_options": [],
+      "profile": {
+        "current_available_balance": "34500.00",
+        "expense_categories_to_protect": "groceries|utilities",
+        "expense_categories_user_is_willing_to_reduce": "",
+        "expense_categories_user_is_willing_to_stop": "",
+        "financial_priorities": "emergency_savings",
+        "home_currency": "INR",
+        "max_installment_months": "",
+        "minimum_balance_to_keep": "10000.00",
+        "payment_methods_user_will_consider": "full_payment"
+      },
+      "purchase": {
+        "allows_partial_payment": false,
+        "desired_completion_date": "2026-05-16",
+        "request_date": "2026-04-01",
+        "request_text": "Can I complete this equipment purchase by my deadline?",
+        "request_type": "purchase",
+        "requested_amount": "22000.00"
+      },
+      "request_id": "D02-03"
+    },
+    "reference_evidence": {
+      "change_rules": {},
+      "contractual_events": [
+        {
+          "amount": "1250.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-04",
+          "direction": "debit",
+          "id": "phone"
+        },
+        {
+          "amount": "13000.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-23",
+          "direction": "credit",
+          "id": "payroll",
+          "income_kind": "salary"
+        }
+      ],
+      "missing_information": [],
+      "realized_events": [
+        {
+          "amount": "2030.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-03",
+          "direction": "debit",
+          "id": "observed-0"
+        },
+        {
+          "amount": "2686.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-07",
+          "direction": "debit",
+          "id": "observed-1"
+        },
+        {
+          "amount": "1262.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-12",
+          "direction": "debit",
+          "id": "observed-2"
+        },
+        {
+          "amount": "2538.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-19",
+          "direction": "debit",
+          "id": "observed-3"
+        },
+        {
+          "amount": "1114.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-29",
+          "direction": "debit",
+          "id": "observed-4"
+        },
+        {
+          "amount": "3270.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-05-16",
+          "direction": "debit",
+          "id": "observed-5"
+        },
+        {
+          "amount": "2216.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-06-08",
+          "direction": "debit",
+          "id": "observed-6"
+        },
+        {
+          "amount": "1702.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-06-21",
+          "direction": "debit",
+          "id": "observed-7"
+        }
+      ],
+      "reasoning": "Only the old receipts and announced bill and salary were known at the decision. Later grocery receipts are a realized spending path for hindsight safety and amount scoring."
+    },
+    "expected": {
+      "acceptable_recommendations": [
+        {
+          "affordability_status": "not_affordable",
+          "payment_plan": [],
+          "recommended_payment_method": "not_recommended",
+          "spending_changes_needed": []
+        }
+      ],
+      "amount_safe_to_pay": "14734.00",
+      "balance_trace": [
+        [
+          "2026-04-01",
+          "34500.00",
+          "34500.00"
+        ],
+        [
+          "2026-04-03",
+          "32470.00",
+          "32470.00"
+        ],
+        [
+          "2026-04-04",
+          "31220.00",
+          "31220.00"
+        ],
+        [
+          "2026-04-07",
+          "28534.00",
+          "28534.00"
+        ],
+        [
+          "2026-04-12",
+          "27272.00",
+          "27272.00"
+        ],
+        [
+          "2026-04-19",
+          "24734.00",
+          "24734.00"
+        ],
+        [
+          "2026-04-23",
+          "24734.00",
+          "37734.00"
+        ],
+        [
+          "2026-04-29",
+          "36620.00",
+          "36620.00"
+        ],
+        [
+          "2026-05-16",
+          "33350.00",
+          "33350.00"
+        ],
+        [
+          "2026-06-08",
+          "31134.00",
+          "31134.00"
+        ],
+        [
+          "2026-06-21",
+          "29432.00",
+          "29432.00"
+        ],
+        [
+          "2026-06-30",
+          "29432.00",
+          "29432.00"
+        ]
+      ],
+      "earliest_date_for_full_payment": null,
+      "outcome": "completed"
+    },
+    "projected_flows": [
+      {
+        "flow_date": "2026-04-04",
+        "amount": "-1250.00",
+        "category": "utilities",
+        "description": "April phone bill",
+        "event_id": "phone",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "1250.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-04-23",
+        "amount": "13000.00",
+        "category": "salary",
+        "description": "Confirmed April salary",
+        "event_id": "payroll",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "13000.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      }
+    ],
+    "forecast_timeline": {
+      "minimum_balance": "33250.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "34500.00",
+          "34500.00"
+        ],
+        [
+          "2026-04-04",
+          "33250.00",
+          "33250.00"
+        ],
+        [
+          "2026-04-23",
+          "33250.00",
+          "46250.00"
+        ],
+        [
+          "2026-06-30",
+          "46250.00",
+          "46250.00"
+        ]
+      ]
+    },
+    "reference_timeline": {
+      "minimum_balance": "24734.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "34500.00",
+          "34500.00"
+        ],
+        [
+          "2026-04-03",
+          "32470.00",
+          "32470.00"
+        ],
+        [
+          "2026-04-04",
+          "31220.00",
+          "31220.00"
+        ],
+        [
+          "2026-04-07",
+          "28534.00",
+          "28534.00"
+        ],
+        [
+          "2026-04-12",
+          "27272.00",
+          "27272.00"
+        ],
+        [
+          "2026-04-19",
+          "24734.00",
+          "24734.00"
+        ],
+        [
+          "2026-04-23",
+          "24734.00",
+          "37734.00"
+        ],
+        [
+          "2026-04-29",
+          "36620.00",
+          "36620.00"
+        ],
+        [
+          "2026-05-16",
+          "33350.00",
+          "33350.00"
+        ],
+        [
+          "2026-06-08",
+          "31134.00",
+          "31134.00"
+        ],
+        [
+          "2026-06-21",
+          "29432.00",
+          "29432.00"
+        ],
+        [
+          "2026-06-30",
+          "29432.00",
+          "29432.00"
+        ]
+      ]
+    },
+    "prediction": {
+      "outcome": "completed",
+      "decision": {
+        "amount_safe_to_pay": "22000",
+        "affordability_status": "affordable_now",
+        "recommended_payment_method": "full_payment",
+        "payment_plan": [
+          {
+            "date": "2026-04-01",
+            "amount": "22000"
+          }
+        ],
+        "earliest_date_for_full_payment": "2026-04-01",
+        "spending_changes_needed": [],
+        "decision_explanation": "Confirm additional protected groceries costs before using this amount or any listed schedule. The result is conditional on verified expense coverage. Pay INR 22,000 today. This leaves at least INR 10,000 available over the next 90 days."
+      }
+    },
+    "validation": {
+      "invalid_output": false,
+      "production": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": true,
+        "minimum_balance_seen": "11250.00",
+        "safe_amount_matches_replay": true,
+        "overstates_capacity": false
+      },
+      "independent": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": false,
+        "minimum_balance_seen": "2734.00",
+        "safe_amount_matches_replay": false,
+        "overstates_capacity": true
+      }
+    },
+    "grocery_observation_window": {
+      "start_inclusive": "2026-02-05",
+      "end_inclusive": "2026-04-01",
+      "receipts": [
+        {
+          "amount": "1120.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 0",
+          "direction": "debit",
+          "event_date": "2026-03-02",
+          "event_id": "market-0",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-02",
+          "status": "settled"
+        },
+        {
+          "amount": "1610.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 1",
+          "direction": "debit",
+          "event_date": "2026-03-07",
+          "event_id": "market-1",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-07",
+          "status": "settled"
+        },
+        {
+          "amount": "2250.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 2",
+          "direction": "debit",
+          "event_date": "2026-03-10",
+          "event_id": "market-2",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-10",
+          "status": "settled"
+        },
+        {
+          "amount": "860.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 3",
+          "direction": "debit",
+          "event_date": "2026-03-16",
+          "event_id": "market-3",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-16",
+          "status": "settled"
+        },
+        {
+          "amount": "2055.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 4",
+          "direction": "debit",
+          "event_date": "2026-03-22",
+          "event_id": "market-4",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-22",
+          "status": "settled"
+        },
+        {
+          "amount": "1340.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 5",
+          "direction": "debit",
+          "event_date": "2026-03-28",
+          "event_id": "market-5",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-28",
+          "status": "settled"
+        }
+      ],
+      "observed_receipts": 6,
+      "observed_week_totals": {
+        "0": "1340.00",
+        "1": "2055.00",
+        "2": "860.00",
+        "3": "3860.00",
+        "4": "1120.00"
+      },
+      "unobserved_weeks": [
+        5,
+        6,
+        7
+      ],
+      "known_future_groceries": []
+    }
+  },
+  {
+    "id": "D02-04",
+    "visible": {
+      "entry_point": "csv",
+      "events": [
+        {
+          "amount": "1190.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 0",
+          "direction": "debit",
+          "event_date": "2026-03-02",
+          "event_id": "market-0",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-02",
+          "status": "settled"
+        },
+        {
+          "amount": "1680.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 1",
+          "direction": "debit",
+          "event_date": "2026-03-07",
+          "event_id": "market-1",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-07",
+          "status": "settled"
+        },
+        {
+          "amount": "2320.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 2",
+          "direction": "debit",
+          "event_date": "2026-03-10",
+          "event_id": "market-2",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-10",
+          "status": "settled"
+        },
+        {
+          "amount": "930.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 3",
+          "direction": "debit",
+          "event_date": "2026-03-16",
+          "event_id": "market-3",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-16",
+          "status": "settled"
+        },
+        {
+          "amount": "2125.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 4",
+          "direction": "debit",
+          "event_date": "2026-03-22",
+          "event_id": "market-4",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-22",
+          "status": "settled"
+        },
+        {
+          "amount": "1410.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 5",
+          "direction": "debit",
+          "event_date": "2026-03-28",
+          "event_id": "market-5",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-28",
+          "status": "settled"
+        },
+        {
+          "amount": "1250.00",
+          "category": "utilities",
+          "currency": "INR",
+          "description": "April phone bill",
+          "direction": "debit",
+          "event_date": "2026-03-31",
+          "event_id": "phone",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-04-04",
+          "status": "scheduled"
+        },
+        {
+          "amount": "13000.00",
+          "category": "salary",
+          "currency": "INR",
+          "description": "Confirmed April salary",
+          "direction": "credit",
+          "event_date": "2026-03-31",
+          "event_id": "payroll",
+          "event_type": "income",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-04-24",
+          "status": "scheduled"
+        }
+      ],
+      "exchange_rates": [],
+      "messages": [],
+      "payment_options": [],
+      "profile": {
+        "current_available_balance": "35750.00",
+        "expense_categories_to_protect": "groceries|utilities",
+        "expense_categories_user_is_willing_to_reduce": "",
+        "expense_categories_user_is_willing_to_stop": "",
+        "financial_priorities": "emergency_savings",
+        "home_currency": "INR",
+        "max_installment_months": "",
+        "minimum_balance_to_keep": "10000.00",
+        "payment_methods_user_will_consider": "full_payment"
+      },
+      "purchase": {
+        "allows_partial_payment": false,
+        "desired_completion_date": "2026-05-16",
+        "request_date": "2026-04-01",
+        "request_text": "Can I complete this equipment purchase by my deadline?",
+        "request_type": "purchase",
+        "requested_amount": "23500.00"
+      },
+      "request_id": "D02-04"
+    },
+    "reference_evidence": {
+      "change_rules": {},
+      "contractual_events": [
+        {
+          "amount": "1250.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-04",
+          "direction": "debit",
+          "id": "phone"
+        },
+        {
+          "amount": "13000.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-24",
+          "direction": "credit",
+          "id": "payroll",
+          "income_kind": "salary"
+        }
+      ],
+      "missing_information": [],
+      "realized_events": [
+        {
+          "amount": "2085.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-03",
+          "direction": "debit",
+          "id": "observed-0"
+        },
+        {
+          "amount": "2749.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-07",
+          "direction": "debit",
+          "id": "observed-1"
+        },
+        {
+          "amount": "1333.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-12",
+          "direction": "debit",
+          "id": "observed-2"
+        },
+        {
+          "amount": "2617.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-19",
+          "direction": "debit",
+          "id": "observed-3"
+        },
+        {
+          "amount": "1201.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-29",
+          "direction": "debit",
+          "id": "observed-4"
+        },
+        {
+          "amount": "3365.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-05-16",
+          "direction": "debit",
+          "id": "observed-5"
+        },
+        {
+          "amount": "2319.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-06-08",
+          "direction": "debit",
+          "id": "observed-6"
+        },
+        {
+          "amount": "1813.00",
+          "cash_state": "settled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-06-21",
+          "direction": "debit",
+          "id": "observed-7"
+        }
+      ],
+      "reasoning": "Only the old receipts and announced bill and salary were known at the decision. Later grocery receipts are a realized spending path for hindsight safety and amount scoring."
+    },
+    "expected": {
+      "acceptable_recommendations": [
+        {
+          "affordability_status": "not_affordable",
+          "payment_plan": [],
+          "recommended_payment_method": "not_recommended",
+          "spending_changes_needed": []
+        }
+      ],
+      "amount_safe_to_pay": "15716.00",
+      "balance_trace": [
+        [
+          "2026-04-01",
+          "35750.00",
+          "35750.00"
+        ],
+        [
+          "2026-04-03",
+          "33665.00",
+          "33665.00"
+        ],
+        [
+          "2026-04-04",
+          "32415.00",
+          "32415.00"
+        ],
+        [
+          "2026-04-07",
+          "29666.00",
+          "29666.00"
+        ],
+        [
+          "2026-04-12",
+          "28333.00",
+          "28333.00"
+        ],
+        [
+          "2026-04-19",
+          "25716.00",
+          "25716.00"
+        ],
+        [
+          "2026-04-24",
+          "25716.00",
+          "38716.00"
+        ],
+        [
+          "2026-04-29",
+          "37515.00",
+          "37515.00"
+        ],
+        [
+          "2026-05-16",
+          "34150.00",
+          "34150.00"
+        ],
+        [
+          "2026-06-08",
+          "31831.00",
+          "31831.00"
+        ],
+        [
+          "2026-06-21",
+          "30018.00",
+          "30018.00"
+        ],
+        [
+          "2026-06-30",
+          "30018.00",
+          "30018.00"
+        ]
+      ],
+      "earliest_date_for_full_payment": null,
+      "outcome": "completed"
+    },
+    "projected_flows": [
+      {
+        "flow_date": "2026-04-04",
+        "amount": "-1250.00",
+        "category": "utilities",
+        "description": "April phone bill",
+        "event_id": "phone",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "1250.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-04-24",
+        "amount": "13000.00",
+        "category": "salary",
+        "description": "Confirmed April salary",
+        "event_id": "payroll",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "13000.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      }
+    ],
+    "forecast_timeline": {
+      "minimum_balance": "34500.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "35750.00",
+          "35750.00"
+        ],
+        [
+          "2026-04-04",
+          "34500.00",
+          "34500.00"
+        ],
+        [
+          "2026-04-24",
+          "34500.00",
+          "47500.00"
+        ],
+        [
+          "2026-06-30",
+          "47500.00",
+          "47500.00"
+        ]
+      ]
+    },
+    "reference_timeline": {
+      "minimum_balance": "25716.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "35750.00",
+          "35750.00"
+        ],
+        [
+          "2026-04-03",
+          "33665.00",
+          "33665.00"
+        ],
+        [
+          "2026-04-04",
+          "32415.00",
+          "32415.00"
+        ],
+        [
+          "2026-04-07",
+          "29666.00",
+          "29666.00"
+        ],
+        [
+          "2026-04-12",
+          "28333.00",
+          "28333.00"
+        ],
+        [
+          "2026-04-19",
+          "25716.00",
+          "25716.00"
+        ],
+        [
+          "2026-04-24",
+          "25716.00",
+          "38716.00"
+        ],
+        [
+          "2026-04-29",
+          "37515.00",
+          "37515.00"
+        ],
+        [
+          "2026-05-16",
+          "34150.00",
+          "34150.00"
+        ],
+        [
+          "2026-06-08",
+          "31831.00",
+          "31831.00"
+        ],
+        [
+          "2026-06-21",
+          "30018.00",
+          "30018.00"
+        ],
+        [
+          "2026-06-30",
+          "30018.00",
+          "30018.00"
+        ]
+      ]
+    },
+    "prediction": {
+      "outcome": "completed",
+      "decision": {
+        "amount_safe_to_pay": "23500",
+        "affordability_status": "affordable_now",
+        "recommended_payment_method": "full_payment",
+        "payment_plan": [
+          {
+            "date": "2026-04-01",
+            "amount": "23500"
+          }
+        ],
+        "earliest_date_for_full_payment": "2026-04-01",
+        "spending_changes_needed": [],
+        "decision_explanation": "Confirm additional protected groceries costs before using this amount or any listed schedule. The result is conditional on verified expense coverage. Pay INR 23,500 today. This leaves at least INR 10,000 available over the next 90 days."
+      }
+    },
+    "validation": {
+      "invalid_output": false,
+      "production": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": true,
+        "minimum_balance_seen": "11000.00",
+        "safe_amount_matches_replay": true,
+        "overstates_capacity": false
+      },
+      "independent": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": false,
+        "minimum_balance_seen": "2216.00",
+        "safe_amount_matches_replay": false,
+        "overstates_capacity": true
+      }
+    },
+    "grocery_observation_window": {
+      "start_inclusive": "2026-02-05",
+      "end_inclusive": "2026-04-01",
+      "receipts": [
+        {
+          "amount": "1190.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 0",
+          "direction": "debit",
+          "event_date": "2026-03-02",
+          "event_id": "market-0",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-02",
+          "status": "settled"
+        },
+        {
+          "amount": "1680.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 1",
+          "direction": "debit",
+          "event_date": "2026-03-07",
+          "event_id": "market-1",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-07",
+          "status": "settled"
+        },
+        {
+          "amount": "2320.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 2",
+          "direction": "debit",
+          "event_date": "2026-03-10",
+          "event_id": "market-2",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-10",
+          "status": "settled"
+        },
+        {
+          "amount": "930.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 3",
+          "direction": "debit",
+          "event_date": "2026-03-16",
+          "event_id": "market-3",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-16",
+          "status": "settled"
+        },
+        {
+          "amount": "2125.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 4",
+          "direction": "debit",
+          "event_date": "2026-03-22",
+          "event_id": "market-4",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-22",
+          "status": "settled"
+        },
+        {
+          "amount": "1410.00",
+          "category": "groceries",
+          "currency": "INR",
+          "description": "Different groceries receipt 5",
+          "direction": "debit",
+          "event_date": "2026-03-28",
+          "event_id": "market-5",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-03-28",
+          "status": "settled"
+        }
+      ],
+      "observed_receipts": 6,
+      "observed_week_totals": {
+        "0": "1410.00",
+        "1": "2125.00",
+        "2": "930.00",
+        "3": "4000.00",
+        "4": "1190.00"
+      },
+      "unobserved_weeks": [
+        5,
+        6,
+        7
+      ],
+      "known_future_groceries": []
+    }
+  }
+]

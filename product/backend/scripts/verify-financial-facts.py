@@ -4,6 +4,7 @@ Run with Python from any directory. Requires Docker Desktop and Java 21/Maven Wr
 No testcontainers dependency, development-volume access, database reset or secrets on CLI.
 """
 from pathlib import Path
+import argparse
 import os
 import re
 import secrets
@@ -13,7 +14,7 @@ import time
 import uuid
 
 
-def main(test_classes="FinancialFactsMigrationTest,FinancialFactsPostgresTest"):
+def main(test_classes="FinancialFactsMigrationTest,FinancialFactsPostgresTest", *, browser_auth=False):
     backend = Path(__file__).resolve().parents[1]
     suffix = uuid.uuid4().hex[:12]
     name = "buyorwait-facts-test-" + suffix
@@ -45,6 +46,8 @@ def main(test_classes="FinancialFactsMigrationTest,FinancialFactsPostgresTest"):
                 FINANCIAL_TEST_DATABASE_PASSWORD=environment.pop("POSTGRES_PASSWORD"))
         environment.pop("RUN_POSTGRES_TESTS", None)
         environment.pop("RUN_ENGINE_SMOKE", None)
+        if browser_auth:
+            environment["RUN_BROWSER_TOKEN_E2E"] = "true"
         print("Isolated PostgreSQL ready on " + port + "; credentials remain environment-only.", flush=True)
         arguments = [str(backend / ("mvnw.cmd" if os.name == "nt" else "mvnw")), "--batch-mode",
                      "-Dtest=" + test_classes, "test"]
@@ -62,4 +65,9 @@ def main(test_classes="FinancialFactsMigrationTest,FinancialFactsPostgresTest"):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--browser-auth", action="store_true",
+                        help="Run the Java browser sign-in and session tests against isolated PostgreSQL.")
+    if parser.parse_args().browser_auth:
+        raise SystemExit(main("BrowserTokenPostgresTest", browser_auth=True))
     raise SystemExit(main())

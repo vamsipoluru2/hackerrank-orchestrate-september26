@@ -1,0 +1,12 @@
+{
+  "estimator": "cadence",
+  "category_scope": [
+    "groceries",
+    "transport"
+  ],
+  "minimum_observed_weeks": 3,
+  "lookback_weeks": 8,
+  "cadence_minimum_distinct_receipt_days": 4,
+  "empty_buckets": "unknown",
+  "production_engine": "Phase 4C plus evaluation-time rate override"
+}

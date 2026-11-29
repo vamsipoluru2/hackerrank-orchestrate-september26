@@ -75,10 +75,9 @@ day-of-month path) requires one more occurrence than the general minimum --
 wide synthetic average across *all* transactions in a variable category
 was also tried and found to materially over-forecast spending the
 reference answers do not reserve at all (see PHASE1_REPORT.md) -- so
-"forecast essential variable spending conservatively" is implemented as:
-apply one recurrence test, uniformly, everywhere, project nothing for a
-category/description where history does not clearly support a regular
-cadence, and never invent a category-level aggregate.
+"forecast essential variable spending conservatively" uses a separate
+weekly allowance for protected categories with repeated recent spending.
+The allowance excludes spending already covered by a detected bill.
 
 Foreign-currency income is detected and projected by the exact same rule
 as domestic income -- there is no currency-based exception. A regular
@@ -159,11 +158,13 @@ not a new arbitrary number picked to fit any particular sample.
 from __future__ import annotations
 
 import calendar
-from dataclasses import dataclass, replace
+import re
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, ROUND_CEILING
 from statistics import median
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 from data_loader import Dataset, Event, Profile
 from fx import FxConverter
@@ -243,9 +244,16 @@ class UserFinancials:
     regular_series: List[RecurringSeries]
     variable_category_rate: Dict[str, Decimal]  # category -> Decimal per-day rate (home currency)
     variable_category_anchor_date: Dict[str, date]
+    linked_recurring_debit_anchors: Dict[str, str] = field(default_factory=dict)
 
 
-VARIABLE_ESSENTIAL_CATEGORIES = {"groceries", "transport", "dining", "shopping", "entertainment"}
+IRREGULAR_ESSENTIAL_CATEGORIES = frozenset({"groceries", "transport"})
+VARIABLE_ESSENTIAL_CATEGORIES = IRREGULAR_ESSENTIAL_CATEGORIES | {"dining", "shopping", "entertainment"}
+VARIABLE_HISTORY_WEEKS = 8
+UNCERTAIN_INCOME_DESCRIPTION = re.compile(
+    r"\b(?:gig|freelanc\w*|commissions?|bonuses|bonus|platform payout|marketplace payout|app earnings)\b",
+    re.IGNORECASE,
+)
 
 
 def normalize_event(event: Event, profile: Profile, fx: FxConverter) -> Optional[CashFlow]:
@@ -291,7 +299,46 @@ def normalize_event(event: Event, profile: Profile, fx: FxConverter) -> Optional
         minimum_allowed_amount=event.minimum_allowed_amount,
         original_amount=event.amount,
         original_currency=event.currency,
+        reference_event_id=event.linked_event_id if event.direction == "credit" else None,
     )
+
+
+def _is_transfer(event: Event) -> bool:
+    return event.category == "transfer" or event.event_type == "transfer"
+
+
+def reconcile_internal_transfers(
+    flows: Sequence[CashFlow], events: Sequence[Event], transfer_evidence: Mapping[str, bool],
+) -> List[CashFlow]:
+    """Neutralize only a confirmed same-wallet movement and exclude ambiguous incoming transfers."""
+    transfers = {event.event_id: event for event in events if _is_transfer(event)}
+    posted = {flow.event_id: flow for flow in flows if flow.source == "ledger" and flow.event_id in transfers}
+    incoming_by_debit = defaultdict(list)
+    excluded = set()
+    for event in transfers.values():
+        if event.direction != "credit":
+            continue
+        excluded.add(event.event_id)
+        if event.linked_event_id and event.status in {"scheduled", "pending", "settled"}:
+            incoming_by_debit[event.linked_event_id].append(event)
+
+    for outgoing_id, incoming in incoming_by_debit.items():
+        if len(incoming) != 1:
+            continue
+        receipt, = incoming
+        evidence = (transfer_evidence.get(outgoing_id), transfer_evidence.get(receipt.event_id))
+        if True not in evidence or False in evidence:
+            continue
+        debit, credit = posted.get(outgoing_id), posted.get(receipt.event_id)
+        outgoing = transfers.get(outgoing_id)
+        if (debit is not None and credit is not None and outgoing is not None and outgoing.direction == "debit"
+                and outgoing.status == receipt.status == "scheduled"
+                and outgoing.user_id == receipt.user_id
+                and outgoing.currency == receipt.currency and debit.flow_date == credit.flow_date
+                and debit.amount < 0 and debit.amount == -credit.amount):
+            excluded.add(outgoing_id)
+    return [flow for flow in flows if flow.event_id not in excluded
+            and not (flow.amount > 0 and flow.category == "transfer")]
 
 
 def _is_regular(gaps: List[int]) -> bool:
@@ -325,10 +372,17 @@ def _detect_regular_series(
     for e in settled_events:
         if e.amount is None:
             continue
+        # A regular-looking sequence of paid bonuses or platform payouts is
+        # history. Any future payment still needs its own confirmation.
+        if e.direction == "credit" and (
+            _is_transfer(e) or e.event_type in {"refund", "investment_sale"} or e.category == "windfall"
+            or UNCERTAIN_INCOME_DESCRIPTION.search(e.description)
+        ):
+            continue
         # Request-date awareness: never use a fact that only settled after
         # the request being evaluated. See the module docstring and
         # code/tests/test_request_date_leakage.py.
-        if e.event_date > as_of_date:
+        if e.event_date > as_of_date or (e.settlement_date or e.event_date) > as_of_date:
             continue
         groups.setdefault((e.category, e.description), []).append(e)
 
@@ -509,7 +563,16 @@ def build_user_financials(
     requests for the same user at different dates must never see the same
     picture if history known at one date differs from the other."""
     profile = dataset.profiles[user_id]
-    events = dataset.events_by_user.get(user_id, [])
+    # A future settled credit is a later observation, not a confirmation
+    # available at request time. Keep scheduled cash flows and known debits
+    # incurred on or before the request even when payment is still ahead.
+    events = [
+        event for event in dataset.events_by_user.get(user_id, [])
+        if event.status != "settled" or (
+            event.event_date <= as_of_date
+            and (event.direction != "credit" or (event.settlement_date or event.event_date) <= as_of_date)
+        )
+    ]
 
     unresolved: List[Event] = [e for e in events if e.amount is None and e.direction != "non_cash"
                                 and e.status not in ("cancelled", "failed", "unrealized")]
@@ -545,25 +608,42 @@ def build_user_financials(
         for s in regular_series
     ]
 
-    # Categories whose spend is genuinely covered by a detected regular
-    # series are not double-reserved here.
-    covered_keys = {(s.category, s.description) for s in regular_series}
-    var_rate: Dict[str, Decimal] = {}
-    var_anchor: Dict[str, date] = {}
-    settled_as_of = [e for e in settled if e.event_date <= as_of_date]
-    if settled_as_of:
-        full_span = (max(e.event_date for e in settled_as_of) - min(e.event_date for e in settled_as_of)).days
-        if full_span > 0:
-            by_cat: Dict[str, List[Event]] = {}
-            for e in settled_as_of:
-                if e.category in VARIABLE_ESSENTIAL_CATEGORIES and e.direction == "debit" \
-                        and (e.category, e.description) not in covered_keys:
-                    by_cat.setdefault(e.category, []).append(e)
-            for category, evs in by_cat.items():
-                total = sum((e.amount for e in evs), start=Decimal(0))
-                var_rate[category] = total / Decimal(full_span)
-                var_anchor[category] = max(e.event_date for e in evs)
+    recurring_debits = {
+        (s.category, s.description): s.last_occurrence_event_id for s in regular_series if s.direction == "debit"
+    }
+    protected = profile.expense_categories_to_protect & VARIABLE_ESSENTIAL_CATEGORIES
+    history_by_category: Dict[str, List[CashFlow]] = defaultdict(list)
+    history_days = VARIABLE_HISTORY_WEEKS * 7
+    for event in settled:
+        if event.direction != "debit":
+            continue
+        flow = ledger[event.event_id]
+        days_ago = (as_of_date - flow.flow_date).days
+        if (event.event_date <= as_of_date and 0 <= days_ago < history_days and flow.amount < 0
+                and flow.category in protected and (flow.category, flow.description) not in recurring_debits):
+            history_by_category[flow.category].append(flow)
 
+    var_rate = {}
+    var_anchor = {}
+    for category, flows in history_by_category.items():
+        active_weeks = {(as_of_date - flow.flow_date).days // 7 for flow in flows}
+        if len(flows) >= VARIABLE_HISTORY_WEEKS and len(active_weeks) >= VARIABLE_HISTORY_WEEKS // 2:
+            var_rate[category] = sum(-flow.amount for flow in flows) / Decimal(history_days)
+            var_anchor[category] = max(flow.flow_date for flow in flows)
+
+    # An explicitly linked copy of a known fixed bill is still a fixed bill
+    # when the provider changes its label. Keep it separate from the estimated
+    # irregular spend in the same category.
+    historical_recurring_debits = {
+        e.event_id: (e.category, recurring_debits[e.category, e.description]) for e in settled
+        if e.direction == "debit" and (e.category, e.description) in recurring_debits
+        and (e.settlement_date or e.event_date) <= as_of_date
+    }
+    linked_recurring_debit_anchors = {}
+    for e in events:
+        linked = historical_recurring_debits.get(e.linked_event_id)
+        if e.direction == "debit" and linked and e.category == linked[0]:
+            linked_recurring_debit_anchors[e.event_id] = linked[1]
     return UserFinancials(
         profile=profile,
         unresolved_blank_events=unresolved,
@@ -571,6 +651,7 @@ def build_user_financials(
         regular_series=regular_series,
         variable_category_rate=var_rate,
         variable_category_anchor_date=var_anchor,
+        linked_recurring_debit_anchors=linked_recurring_debit_anchors,
     )
 
 
@@ -580,7 +661,7 @@ def project_recurring_cashflows(
     window_start: date,
     window_end: date,
 ) -> List[CashFlow]:
-    """Project regular-series and variable-category recurring cash flows
+    """Project regular-series cash flows
     strictly after ``window_start`` (the request_date; already-settled and
     already-scheduled/pending rows cover up to and including it) through
     ``window_end`` inclusive."""
@@ -619,74 +700,106 @@ def project_recurring_cashflows(
             )
             next_date = step(next_date)
 
-    # NOTE: a category-level aggregate reservation for the high-frequency
-    # variable-essential categories (groceries/transport/dining/shopping/
-    # entertainment) was prototyped here and tested against all 25 samples.
-    # It was net harmful: it fixed one sample's date but broke several
-    # clearly affordable_now cases into false not_affordable results, and
-    # dropped the fully-correct count from 4/25 to 1/25. So it is
-    # deliberately NOT applied -- see the module docstring and
-    # PHASE1_REPORT.md for the full investigation. `variable_category_rate`
-    # is still computed on UserFinancials (unused by projection for now) so
-    # this remains easy to revisit with a better-calibrated model later.
-
     return out
+
+
+def project_protected_spending(financials: UserFinancials, future_flows: Sequence[CashFlow],
+                               start: date, end: date) -> List[CashFlow]:
+    """Reserve a weekly allowance from protected spending with recent evidence."""
+    rates = financials.variable_category_rate
+    if not rates:
+        return []
+    covered_keys = {(s.category, s.description) for s in financials.regular_series if s.direction == "debit"}
+    known = Counter()
+    for flow in future_flows:
+        if (flow.source == "ledger" and flow.amount < 0 and flow.category in rates and start < flow.flow_date <= end
+                and flow.event_id not in financials.linked_recurring_debit_anchors
+                and (flow.category, flow.description) not in covered_keys):
+            week = ((flow.flow_date - start).days - 1) // 7
+            known[week, flow.category] -= flow.amount
+
+    reserves = []
+    days = (end - start).days
+    for offset in range(0, days, 7):
+        for category, rate in sorted(rates.items()):
+            allowance = (rate * min(7, days - offset)).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
+            remaining = allowance - known[offset // 7, category]
+            if remaining > 0:
+                reserves.append(CashFlow(
+                    start + timedelta(days=offset + 1), -remaining, category,
+                    "Protected spending allowance", None, "essential_reserve",
+                    "fixed", None, remaining, financials.profile.home_currency,
+                ))
+    return reserves
 
 
 def deduplicate_recurring_projections(
     future_flows: Sequence[CashFlow],
     window_start: date,
     window_end: date,
+    *,
+    debit_anchors: Optional[Mapping[str, str]] = None,
 ) -> List[CashFlow]:
-    """Remove only recurring projections represented by a real future ledger flow.
+    """Keep each ledger occurrence and suppress only its projected counterpart."""
+    debit_anchors = debit_anchors or {}
+    debit_ledger = defaultdict(list)
+    debit_projections = defaultdict(list)
+    credit_ledger = defaultdict(list)
+    credit_projections = defaultdict(list)
+    for flow in future_flows:
+        if not window_start < flow.flow_date <= window_end:
+            continue
+        key = (flow.flow_date, flow.category)
+        if flow.source == "ledger" and flow.event_id:
+            if flow.amount < 0:
+                debit_ledger[key].append(flow)
+            elif flow.amount > 0:
+                credit_ledger[key].append(flow)
+        elif flow.source == "recurring_projection":
+            if flow.amount > 0:
+                credit_projections[key].append(flow)
+            elif flow.amount < 0:
+                debit_projections[key].append(flow)
 
-    A projected occurrence is suppressed when, and only when, a real ledger
-    cashflow in the request's forecast window has the same date, category, and
-    debit/credit direction. The comparison intentionally ignores amount and
-    description: a confirmed ledger occurrence is authoritative even when its
-    amount differs from the historical estimate used by the projection.
+    replaced = set()
+    for key, posted in debit_ledger.items():
+        remaining = list(debit_projections.get(key, ()))
+        for actual in sorted(posted, key=lambda flow: flow.event_id not in debit_anchors):
+            anchor = debit_anchors.get(actual.event_id)
+            if anchor is not None:
+                matches = [projection for projection in remaining if projection.reference_event_id == anchor]
+            else:
+                matches = [projection for projection in remaining if (
+                    projection.description == actual.description
+                    or projection.description.startswith(actual.description + " (amended per message)")
+                )]
+            if len(matches) == 1:
+                target, = matches
+                remaining.remove(target)
+                replaced.add(id(target))
 
-    Historical settled flows cannot suppress a projection because only flows
-    strictly after ``window_start`` and through ``window_end`` participate in
-    the ledger key set. Ledger flows are never removed or compared to each
-    other.
+    for key, posted in credit_ledger.items():
+        candidates = list(credit_projections.get(key, ()))
+        generic_payroll = []
+        for actual in posted:
+            if actual.reference_event_id:
+                target = next((flow for flow in candidates if flow.reference_event_id == actual.reference_event_id), None)
+            else:
+                target = next((flow for flow in candidates if (
+                    flow.description == actual.description or flow.description.startswith(actual.description + " (")
+                )), None)
+            if target is not None:
+                candidates.remove(target)
+                replaced.add(id(target))
+            elif actual.category == "salary" and actual.description.casefold() == "next confirmed salary":
+                generic_payroll.append(actual)
 
-    Phase 5A-hardening (B2): this also collapses a message-added future flow
-    (facts.py's ``confirmed_future_income`` / ``salary_change`` resumption,
-    which set ``reference_event_id=None`` since they have no series anchor)
-    against a real ledger flow landing on the exact same date, category, and
-    direction -- the same evidence a message confirms is, by construction,
-    the same real-world payment a scheduled/pending ledger row already
-    represents, so counting both would double the income. An earlier version
-    of this function only ever applied this check to a true series
-    projection (``reference_event_id is not None``), silently letting a
-    message-created flow double-count against a same-day ledger row. The key
-    is still exact date + category + direction only, with no amount or
-    description comparison and no tolerance window, so a genuinely distinct
-    same-day obligation (a different category, or the opposite direction) is
-    never touched, and two real ledger flows are never compared to each
-    other.
-    """
-    ledger_keys = set()
-    for cf in future_flows:
-        if (
-            cf.source == "ledger"
-            and cf.event_id is not None
-            and window_start < cf.flow_date <= window_end
-        ):
-            direction = "credit" if cf.amount > 0 else "debit" if cf.amount < 0 else None
-            if direction is not None:
-                ledger_keys.add((cf.flow_date, cf.category, direction))
+        # The supplied CSV uses this label for a booked primary payroll
+        # without a series name. A single ledger credit replaces at most one.
+        for _actual in generic_payroll:
+            if candidates:
+                target = max(candidates, key=lambda flow: flow.amount)
+                candidates.remove(target)
+                replaced.add(id(target))
 
-    deduplicated: List[CashFlow] = []
-    for cf in future_flows:
-        is_recurring_projection = (
-            cf.source == "recurring_projection"
-            and window_start < cf.flow_date <= window_end
-        )
-        direction = "credit" if cf.amount > 0 else "debit" if cf.amount < 0 else None
-        if is_recurring_projection and direction is not None:
-            if (cf.flow_date, cf.category, direction) in ledger_keys:
-                continue
-        deduplicated.append(cf)
-    return deduplicated
+    return [flow for flow in future_flows if id(flow) not in replaced]

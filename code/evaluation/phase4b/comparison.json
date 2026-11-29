@@ -1,0 +1,238 @@
+{
+  "public": {
+    "paired_capacity_fields": 25,
+    "remaining_reserve_violations": {
+      "production": [],
+      "independent": []
+    },
+    "recommendation_changes": []
+  },
+  "bulk": {
+    "paired_capacity_fields": 250,
+    "explanation_only": 4,
+    "changed_recommendations": 3,
+    "removed_schedules": 3,
+    "remaining_reserve_violations": {
+      "production": [],
+      "independent": []
+    },
+    "recommendation_changes": [
+      {
+        "id": "request_77",
+        "before": {
+          "amount_safe_to_pay": "57147.08",
+          "affordability_status": "affordable_later",
+          "recommended_payment_method": "wait",
+          "payment_plan": [
+            {
+              "date": "2025-11-15",
+              "amount": "60700"
+            }
+          ],
+          "earliest_date_for_full_payment": "2025-11-15",
+          "spending_changes_needed": [],
+          "decision_explanation": "Pay INR 60,700 in full on 2025-11-15. Paying earlier would take the balance below the INR 82,200 minimum."
+        },
+        "after": {
+          "amount_safe_to_pay": "57147.08",
+          "affordability_status": "not_affordable",
+          "recommended_payment_method": "not_recommended",
+          "payment_plan": [],
+          "earliest_date_for_full_payment": "2025-11-15",
+          "spending_changes_needed": [],
+          "decision_explanation": "No safe eligible plan completes the request by 2025-11-14. The earliest financially safe date for full payment is 2025-11-15."
+        }
+      },
+      {
+        "id": "request_108",
+        "before": {
+          "amount_safe_to_pay": "4690.55",
+          "affordability_status": "affordable_later",
+          "recommended_payment_method": "wait",
+          "payment_plan": [
+            {
+              "date": "2026-09-15",
+              "amount": "55308"
+            }
+          ],
+          "earliest_date_for_full_payment": "2026-09-15",
+          "spending_changes_needed": [],
+          "decision_explanation": "Pay ZAR 55,308 in full on 2026-09-15. Paying earlier would take the balance below the ZAR 24,100 minimum."
+        },
+        "after": {
+          "amount_safe_to_pay": "4690.55",
+          "affordability_status": "not_affordable",
+          "recommended_payment_method": "not_recommended",
+          "payment_plan": [],
+          "earliest_date_for_full_payment": "2026-09-15",
+          "spending_changes_needed": [],
+          "decision_explanation": "No safe eligible plan completes the request by 2026-07-26. The earliest financially safe date for full payment is 2026-09-15."
+        }
+      },
+      {
+        "id": "request_176",
+        "before": {
+          "amount_safe_to_pay": "381.62",
+          "affordability_status": "affordable_later",
+          "recommended_payment_method": "wait",
+          "payment_plan": [
+            {
+              "date": "2025-04-15",
+              "amount": "1239.7"
+            }
+          ],
+          "earliest_date_for_full_payment": "2025-04-15",
+          "spending_changes_needed": [],
+          "decision_explanation": "Pay EUR 1,239.70 in full on 2025-04-15. Paying earlier would take the balance below the EUR 600 minimum."
+        },
+        "after": {
+          "amount_safe_to_pay": "381.62",
+          "affordability_status": "not_affordable",
+          "recommended_payment_method": "not_recommended",
+          "payment_plan": [],
+          "earliest_date_for_full_payment": "2025-04-15",
+          "spending_changes_needed": [],
+          "decision_explanation": "No safe eligible plan completes the request by 2025-02-27. The earliest financially safe date for full payment is 2025-04-15."
+        }
+      }
+    ]
+  },
+  "development": {
+    "paired_capacity_fields": 76,
+    "changed_recommendations": 4,
+    "removed_schedules": 4,
+    "unchanged_incomplete": 4,
+    "explanation_only": 1,
+    "remaining_reserve_violations": {
+      "production": [],
+      "independent": [
+        "D02-01",
+        "D02-02",
+        "D02-03",
+        "D02-04",
+        "D08-01",
+        "D08-02",
+        "D08-03"
+      ]
+    },
+    "recommendation_changes": [
+      {
+        "id": "D04-03",
+        "before": {
+          "amount_safe_to_pay": "6000",
+          "affordability_status": "affordable_later",
+          "recommended_payment_method": "wait",
+          "payment_plan": [
+            {
+              "date": "2026-04-12",
+              "amount": "19000"
+            }
+          ],
+          "earliest_date_for_full_payment": "2026-04-12",
+          "spending_changes_needed": [],
+          "decision_explanation": "Pay INR 19,000 in full on 2026-04-12. Paying earlier would take the balance below the INR 9,000 minimum."
+        },
+        "after": {
+          "amount_safe_to_pay": "6000",
+          "affordability_status": "not_affordable",
+          "recommended_payment_method": "not_recommended",
+          "payment_plan": [],
+          "earliest_date_for_full_payment": "2026-04-12",
+          "spending_changes_needed": [],
+          "decision_explanation": "No safe eligible plan completes the request by 2026-04-11. The earliest financially safe date for full payment is 2026-04-12."
+        }
+      },
+      {
+        "id": "D04-04",
+        "before": {
+          "amount_safe_to_pay": "6000",
+          "affordability_status": "affordable_later",
+          "recommended_payment_method": "wait",
+          "payment_plan": [
+            {
+              "date": "2026-04-15",
+              "amount": "19000"
+            }
+          ],
+          "earliest_date_for_full_payment": "2026-04-15",
+          "spending_changes_needed": [],
+          "decision_explanation": "Pay INR 19,000 in full on 2026-04-15. Paying earlier would take the balance below the INR 9,000 minimum."
+        },
+        "after": {
+          "amount_safe_to_pay": "6000",
+          "affordability_status": "not_affordable",
+          "recommended_payment_method": "not_recommended",
+          "payment_plan": [],
+          "earliest_date_for_full_payment": "2026-04-15",
+          "spending_changes_needed": [],
+          "decision_explanation": "No safe eligible plan completes the request by 2026-04-14. The earliest financially safe date for full payment is 2026-04-15."
+        }
+      },
+      {
+        "id": "D18-03",
+        "before": {
+          "amount_safe_to_pay": "8000",
+          "affordability_status": "affordable_with_plan",
+          "recommended_payment_method": "installments",
+          "payment_plan": [
+            {
+              "date": "2026-04-03",
+              "amount": "6300"
+            },
+            {
+              "date": "2026-04-13",
+              "amount": "6300"
+            },
+            {
+              "date": "2026-04-23",
+              "amount": "6300"
+            }
+          ],
+          "earliest_date_for_full_payment": "2026-04-20",
+          "spending_changes_needed": [],
+          "decision_explanation": "Use 3 installments of INR 6,300, starting 2026-04-03. This leaves at least INR 9,000 available."
+        },
+        "after": {
+          "amount_safe_to_pay": "8000",
+          "affordability_status": "not_affordable",
+          "recommended_payment_method": "not_recommended",
+          "payment_plan": [],
+          "earliest_date_for_full_payment": "2026-04-20",
+          "spending_changes_needed": [],
+          "decision_explanation": "No safe eligible plan completes the request by 2026-04-22."
+        }
+      },
+      {
+        "id": "D19-04",
+        "before": {
+          "amount_safe_to_pay": "22600",
+          "affordability_status": "affordable_with_plan",
+          "recommended_payment_method": "full_payment",
+          "payment_plan": [
+            {
+              "date": "2026-04-01",
+              "amount": "27000"
+            }
+          ],
+          "earliest_date_for_full_payment": null,
+          "spending_changes_needed": [
+            {
+              "action": "stop",
+              "event_id": "lesson-3"
+            }
+          ],
+          "decision_explanation": "Stop the recurring fixed childcare, then pay INR 27,000 today. This leaves at least INR 10,000 available."
+        },
+        "after": {
+          "amount_safe_to_pay": "22600",
+          "affordability_status": "not_affordable",
+          "recommended_payment_method": "not_recommended",
+          "payment_plan": [],
+          "earliest_date_for_full_payment": null,
+          "spending_changes_needed": [],
+          "decision_explanation": "Do not proceed with the INR 27,000 request. Although INR 22,600 is available today, the full amount cannot be completed safely within 90 days."
+        }
+      }
+    ]
+  }
+}

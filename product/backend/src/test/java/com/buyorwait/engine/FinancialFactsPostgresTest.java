@@ -66,7 +66,7 @@ class FinancialFactsPostgresTest {
     private Authentication auth(AppUser owner) { return new UsernamePasswordAuthenticationToken(owner.getEmail(), null); }
     private SnapshotInput purchase() { return new SnapshotInput("Synthetic purchase", Money.of("15000.00"), DAY, DAY.plusDays(30), null); }
     private ProfileInput profile(String balance) { return new ProfileInput("INR", Money.of(balance), Money.of("10000.00"), DAY, BALANCE_BASIS); }
-    private void cover(AppUser owner) { facts.updateCoverage(auth(owner), new CoverageInput(DAY.plusDays(90), true)); }
+    private void cover(AppUser owner) { facts.updateCoverage(auth(owner), new CoverageInput(DAY.plusDays(90), true, Money.of("0.00"))); }
     @BeforeEach void accounts() {
         a = users.saveAndFlush(new AppUser("facts-a-" + UUID.randomUUID() + "@example.invalid", "synthetic-unused-hash", "Private synthetic A"));
         b = users.saveAndFlush(new AppUser("facts-b-" + UUID.randomUUID() + "@example.invalid", "synthetic-unused-hash", "Private synthetic B"));
@@ -137,7 +137,7 @@ class FinancialFactsPostgresTest {
     @Test void csrfAndAuthenticationRemainRequiredAndValidationRejectsImpreciseOrMissingInputs() throws Exception {
         mvc.perform(get("/api/v1/financial-facts/profile")).andExpect(status().isForbidden());
         mvc.perform(put("/api/v1/financial-facts/coverage").with(user(a.getEmail())).contentType("application/json")
-                .content("{\"confirmedByUser\":true,\"expectedDebitsCompleteThrough\":\"2027-01-17\"}"))
+                .content("{\"confirmedByUser\":true,\"expectedDebitsCompleteThrough\":\"2027-01-17\",\"weeklyEssentialAllowance\":\"0.00\"}"))
                 .andExpect(status().isForbidden());
         for (String amount : List.of("15000.01", "\"15000.001\"", "\"-1.00\"", "\"100000000000000000.00\"")) {
             String body = "{\"itemName\":\"Synthetic\",\"amount\":" + amount +
@@ -164,7 +164,7 @@ class FinancialFactsPostgresTest {
                 .andExpect(jsonPath("$.outcome").value("ready"))
                 .andExpect(jsonPath("$.snapshot.coverage.same_day_cash_flow_ordering").value("daily_netting_confirmed"))
                 .andExpect(jsonPath("$.snapshot.purchase.requested_amount").value("15000.00"));
-        facts.updateCoverage(auth(a), new CoverageInput(DAY.plusDays(89), true));
+        facts.updateCoverage(auth(a), new CoverageInput(DAY.plusDays(89), true, Money.of("0.00")));
         mvc.perform(post("/api/v1/financial-facts/snapshots").with(user(a.getEmail())).with(csrf())
                 .contentType("application/json").content(body)).andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.missingInputs[0].path").value("coverage.expected_debits_complete_through"));

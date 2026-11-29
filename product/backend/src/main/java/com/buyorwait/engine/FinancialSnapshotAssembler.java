@@ -71,7 +71,11 @@ public class FinancialSnapshotAssembler {
             add(missing, "coverage.expected_debits_complete_through", "does_not_cover_horizon");
 
         List<FinancialRecord> rows = records.findSnapshotRecords(owner.getId(), horizon, PageRequest.of(0, 1001));
-        if (rows.size() > 1000) {
+        var allowance = owner.getWeeklyEssentialAllowance();
+        if (Boolean.TRUE.equals(owner.getExpenseCoverageConfirmed()) && allowance == null)
+            add(missing, "coverage.weekly_essential_allowance", "confirm_allowance_or_explicit_zero");
+        int allowanceCount = allowance != null && allowance.signum() > 0 ? 13 : 0;
+        if (rows.size() + allowanceCount > 1000) {
             add(missing, "events", "too_many_relevant_records");
             return new Prepared(owner.getId(), owner.getBalanceObservationId(), null, null, missing);
         }
@@ -109,12 +113,18 @@ public class FinancialSnapshotAssembler {
                     row.getIncludedInOpeningBalance(), wire(row.getIncomeKind())));
         }
         if (!missing.isEmpty()) return new Prepared(owner.getId(), owner.getBalanceObservationId(), null, null, missing);
+        for (int week = 0; week < allowanceCount; week++) {
+            events.add(new Event("essential-allowance-" + week, "Weekly unlisted essentials", "debit",
+                    new Money(allowance), owner.getHomeCurrency(), input.requestDate().plusWeeks(week),
+                    "scheduled", "confirmed", false, null));
+        }
         Snapshot snapshot = new Snapshot("1.0", "structured_full_payment_v1", "request-" + UUID.randomUUID(),
                 "snapshot-" + UUID.randomUUID(), "subject-" + owner.getEngineSubjectRef(), Instant.now(),
                 new Profile(owner.getHomeCurrency(), new Money(owner.getCurrentBalance()), new Money(owner.getMinimumReserve()),
                         owner.getBalanceAsOfDate(), owner.getBalanceBasis()),
                 new Coverage(owner.getExpectedDebitsCompleteThrough(), true, false, wire(input.sameDayCashFlowOrdering())),
-                events, new Purchase(input.itemName().trim(), input.requestDate(), input.amount(), input.desiredCompletionDate()));
+                events, new Purchase(input.itemName().trim(), input.requestDate(), input.amount(),
+                        input.desiredCompletionDate(), input.planningGoal()));
         return new Prepared(owner.getId(), owner.getBalanceObservationId(), snapshot,
                 SnapshotFingerprint.compute(snapshot, owner.getBalanceObservationId()), List.of());
     }

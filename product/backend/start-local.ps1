@@ -55,6 +55,13 @@ try {
     $env:SPRING_DATASOURCE_USERNAME = $database.environment.POSTGRES_USER
     $env:SPRING_DATASOURCE_PASSWORD = $database.environment.POSTGRES_PASSWORD
 
+    if ($env:SPRING_PROFILES_ACTIVE -eq 'local-preview') {
+        Write-Host 'Starting the loopback backend with password-only preview sign-in.'
+        & .\mvnw.cmd spring-boot:run
+        if ($LASTEXITCODE -ne 0) { throw 'Preview backend stopped with an error. Check the startup output.' }
+        return
+    }
+
     if ($Configure) {
         foreach ($name in $authVariableNames) { [Environment]::SetEnvironmentVariable($name, $null, 'Process') }
     } else {

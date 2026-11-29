@@ -1,0 +1,620 @@
+diff --git a/code/engine_service.py b/code/engine_service.py
+--- a/code/engine_service.py
++++ b/code/engine_service.py
+@@ -22,6 +22,7 @@
+ MAX_RESPONSE_BYTES = 512 * 1024
+ MAX_EVALUATIONS = 2
+ EVALUATION_SECONDS = 1.5
++MAX_EVALUATION_SECONDS = 12
+ 
+ 
+ class CapacityExhausted(Exception):
+@@ -39,7 +40,7 @@
+ def _evaluate_child(connection, snapshot):
+     """Only fixed failure markers cross the worker boundary, never exception text."""
+     try:
+-        result = evaluate_snapshot(snapshot)
++        result = evaluate_snapshot(snapshot, planner_mode=os.environ.get("PLANNER_MODE", "off"))
+         payload = json.dumps(result, allow_nan=False, ensure_ascii=True).encode("utf-8")
+         if len(payload) > MAX_RESPONSE_BYTES:
+             raise ServiceFailure()
+@@ -56,16 +57,26 @@
+ class IsolatedEvaluator:
+     def __init__(self, *, capacity=MAX_EVALUATIONS, timeout=EVALUATION_SECONDS,
+                  worker=_evaluate_child):
+-        if not 1 <= capacity <= MAX_EVALUATIONS or not 0 < timeout <= EVALUATION_SECONDS:
+-            raise ValueError("Execution limits may only be tightened.")
++        if not 1 <= capacity <= MAX_EVALUATIONS or not 0 < timeout <= MAX_EVALUATION_SECONDS:
++            raise ValueError("Execution limits exceed permitted bounds.")
+         self._slots = threading.BoundedSemaphore(capacity)
+         self._timeout = timeout
+         self._worker = worker
+         self._context = multiprocessing.get_context("spawn")
++        self._subjects = set()
++        self._subject_lock = threading.Lock()
+ 
+     def evaluate(self, snapshot):
+         if not self._slots.acquire(blocking=False):
+             raise CapacityExhausted()
++        subject = snapshot.get("subject_ref") if isinstance(snapshot, dict) else None
++        subject = subject if isinstance(subject, str) and 0 < len(subject) <= 128 else None
++        if subject:
++            with self._subject_lock:
++                if subject in self._subjects:
++                    self._slots.release()
++                    raise CapacityExhausted()
++                self._subjects.add(subject)
+         receiving, sending = self._context.Pipe(duplex=False)
+         process = self._context.Process(target=self._worker, args=(sending, snapshot), daemon=True)
+         stopped = False
+@@ -106,6 +117,9 @@
+             else:
+                 stopped = True
+             if stopped:
++                if subject:
++                    with self._subject_lock:
++                        self._subjects.remove(subject)
+                 self._slots.release()
+             # If the OS cannot reap a worker, retain its capacity slot (fail closed).
+ 
+@@ -213,8 +227,12 @@
+     except ValueError:
+         raise SystemExit("ENGINE_PORT must be an integer between 1024 and 65535.") from None
+     # The host is intentionally not configurable. No debug server, reloader or CORS.
+-    serve(create_app(), host="127.0.0.1", port=port, threads=4, connection_limit=16,
+-          backlog=16, channel_timeout=10, cleanup_interval=1,
++    mode = os.environ.get("PLANNER_MODE", "off")
++    if mode not in {"off", "offline", "live"}:
++        raise SystemExit("PLANNER_MODE must be off, offline or live.")
++    timeout = MAX_EVALUATION_SECONDS if mode == "live" else EVALUATION_SECONDS
++    serve(create_app(evaluator=IsolatedEvaluator(timeout=timeout)), host="127.0.0.1", port=port,
++          threads=4, connection_limit=16, backlog=16, channel_timeout=15, cleanup_interval=1,
+           max_request_body_size=MAX_BYTES, max_request_header_size=16 * 1024,
+           expose_tracebacks=False, clear_untrusted_proxy_headers=True,
+           ident="BuyOrWaitEngine")
+diff --git a/code/events.py b/code/events.py
+--- a/code/events.py
++++ b/code/events.py
+@@ -75,10 +75,9 @@
+ wide synthetic average across *all* transactions in a variable category
+ was also tried and found to materially over-forecast spending the
+ reference answers do not reserve at all (see PHASE1_REPORT.md) -- so
+-"forecast essential variable spending conservatively" is implemented as:
+-apply one recurrence test, uniformly, everywhere, project nothing for a
+-category/description where history does not clearly support a regular
+-cadence, and never invent a category-level aggregate.
++"forecast essential variable spending conservatively" uses a separate
++weekly allowance for protected categories with repeated recent spending.
++The allowance excludes spending already covered by a detected bill.
+ 
+ Foreign-currency income is detected and projected by the exact same rule
+ as domestic income -- there is no currency-based exception. A regular
+@@ -159,9 +158,11 @@
+ from __future__ import annotations
+ 
+ import calendar
++import re
++from collections import Counter, defaultdict
+ from dataclasses import dataclass, replace
+ from datetime import date, timedelta
+-from decimal import Decimal
++from decimal import Decimal, ROUND_CEILING
+ from statistics import median
+ from typing import Dict, List, Optional, Sequence, Tuple
+ 
+@@ -246,6 +247,11 @@
+ 
+ 
+ VARIABLE_ESSENTIAL_CATEGORIES = {"groceries", "transport", "dining", "shopping", "entertainment"}
++VARIABLE_HISTORY_WEEKS = 8
++UNCERTAIN_INCOME_DESCRIPTION = re.compile(
++    r"\b(?:gig|freelanc\w*|commissions?|bonuses|bonus|platform payout|marketplace payout|app earnings)\b",
++    re.IGNORECASE,
++)
+ 
+ 
+ def normalize_event(event: Event, profile: Profile, fx: FxConverter) -> Optional[CashFlow]:
+@@ -325,10 +331,17 @@
+     for e in settled_events:
+         if e.amount is None:
+             continue
++        # A regular-looking sequence of paid bonuses or platform payouts is
++        # history. Any future payment still needs its own confirmation.
++        if e.direction == "credit" and (
++            e.event_type in {"refund", "investment_sale"} or e.category == "windfall"
++            or UNCERTAIN_INCOME_DESCRIPTION.search(e.description)
++        ):
++            continue
+         # Request-date awareness: never use a fact that only settled after
+         # the request being evaluated. See the module docstring and
+         # code/tests/test_request_date_leakage.py.
+-        if e.event_date > as_of_date:
++        if e.event_date > as_of_date or (e.settlement_date or e.event_date) > as_of_date:
+             continue
+         groups.setdefault((e.category, e.description), []).append(e)
+ 
+@@ -545,24 +558,26 @@
+         for s in regular_series
+     ]
+ 
+-    # Categories whose spend is genuinely covered by a detected regular
+-    # series are not double-reserved here.
+-    covered_keys = {(s.category, s.description) for s in regular_series}
+-    var_rate: Dict[str, Decimal] = {}
+-    var_anchor: Dict[str, date] = {}
+-    settled_as_of = [e for e in settled if e.event_date <= as_of_date]
+-    if settled_as_of:
+-        full_span = (max(e.event_date for e in settled_as_of) - min(e.event_date for e in settled_as_of)).days
+-        if full_span > 0:
+-            by_cat: Dict[str, List[Event]] = {}
+-            for e in settled_as_of:
+-                if e.category in VARIABLE_ESSENTIAL_CATEGORIES and e.direction == "debit" \
+-                        and (e.category, e.description) not in covered_keys:
+-                    by_cat.setdefault(e.category, []).append(e)
+-            for category, evs in by_cat.items():
+-                total = sum((e.amount for e in evs), start=Decimal(0))
+-                var_rate[category] = total / Decimal(full_span)
+-                var_anchor[category] = max(e.event_date for e in evs)
++    covered_keys = {(s.category, s.description) for s in regular_series if s.direction == "debit"}
++    protected = profile.expense_categories_to_protect & VARIABLE_ESSENTIAL_CATEGORIES
++    history_by_category: Dict[str, List[CashFlow]] = defaultdict(list)
++    history_days = VARIABLE_HISTORY_WEEKS * 7
++    for event in settled:
++        if event.direction != "debit":
++            continue
++        flow = ledger[event.event_id]
++        days_ago = (as_of_date - flow.flow_date).days
++        if (event.event_date <= as_of_date and 0 <= days_ago < history_days and flow.amount < 0
++                and flow.category in protected and (flow.category, flow.description) not in covered_keys):
++            history_by_category[flow.category].append(flow)
++
++    var_rate = {}
++    var_anchor = {}
++    for category, flows in history_by_category.items():
++        active_weeks = {(as_of_date - flow.flow_date).days // 7 for flow in flows}
++        if len(flows) >= VARIABLE_HISTORY_WEEKS and len(active_weeks) >= VARIABLE_HISTORY_WEEKS // 2:
++            var_rate[category] = sum(-flow.amount for flow in flows) / Decimal(history_days)
++            var_anchor[category] = max(flow.flow_date for flow in flows)
+ 
+     return UserFinancials(
+         profile=profile,
+@@ -580,7 +595,7 @@
+     window_start: date,
+     window_end: date,
+ ) -> List[CashFlow]:
+-    """Project regular-series and variable-category recurring cash flows
++    """Project regular-series cash flows
+     strictly after ``window_start`` (the request_date; already-settled and
+     already-scheduled/pending rows cover up to and including it) through
+     ``window_end`` inclusive."""
+@@ -619,18 +634,36 @@
+             )
+             next_date = step(next_date)
+ 
+-    # NOTE: a category-level aggregate reservation for the high-frequency
+-    # variable-essential categories (groceries/transport/dining/shopping/
+-    # entertainment) was prototyped here and tested against all 25 samples.
+-    # It was net harmful: it fixed one sample's date but broke several
+-    # clearly affordable_now cases into false not_affordable results, and
+-    # dropped the fully-correct count from 4/25 to 1/25. So it is
+-    # deliberately NOT applied -- see the module docstring and
+-    # PHASE1_REPORT.md for the full investigation. `variable_category_rate`
+-    # is still computed on UserFinancials (unused by projection for now) so
+-    # this remains easy to revisit with a better-calibrated model later.
+-
+     return out
++
++
++def project_protected_spending(financials: UserFinancials, future_flows: Sequence[CashFlow],
++                               start: date, end: date) -> List[CashFlow]:
++    """Reserve a weekly allowance from protected spending with recent evidence."""
++    rates = financials.variable_category_rate
++    if not rates:
++        return []
++    covered_keys = {(s.category, s.description) for s in financials.regular_series if s.direction == "debit"}
++    known = Counter()
++    for flow in future_flows:
++        if (flow.source == "ledger" and flow.amount < 0 and flow.category in rates and start < flow.flow_date <= end
++                and (flow.category, flow.description) not in covered_keys):
++            week = ((flow.flow_date - start).days - 1) // 7
++            known[week, flow.category] -= flow.amount
++
++    reserves = []
++    days = (end - start).days
++    for offset in range(0, days, 7):
++        for category, rate in sorted(rates.items()):
++            allowance = (rate * min(7, days - offset)).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
++            remaining = allowance - known[offset // 7, category]
++            if remaining > 0:
++                reserves.append(CashFlow(
++                    start + timedelta(days=offset + 1), -remaining, category,
++                    "Protected spending allowance", None, "essential_reserve",
++                    "fixed", None, remaining, financials.profile.home_currency,
++                ))
++    return reserves
+ 
+ 
+ def deduplicate_recurring_projections(
+diff --git a/code/llm_provider.py b/code/llm_provider.py
+--- a/code/llm_provider.py
++++ b/code/llm_provider.py
+@@ -2,36 +2,22 @@
+ llm_provider.py
+ ----------------
+ 
+-Thin, dependency-free wrapper around the Anthropic Messages API, used only
+-as a fallback when the extraction cache (``code/cache/*.json``) does not
+-already have an entry for a given image_id/message_id. The dataset's 16
+-images and 215 messages are fixed and fully pre-cached (see
+-``code/cache/image_facts.json`` and ``code/cache/message_facts.json``), so a
+-normal run of this submission needs no API key at all. This module exists
+-so the extraction pipeline is genuinely runnable end-to-end against new
+-evidence too, not just the 16/215 already known.
+-
+-Design constraints (see AGENTS.md / problem_statement.md):
+-- Reads the API key from the ``ANTHROPIC_API_KEY`` environment variable
+-  only. Never hardcoded, never logged.
+-- No third-party SDK dependency -- uses the standard library
+-  ``urllib.request`` so the base submission has zero extra pip installs.
+-- Every call site passes a system prompt that restricts the model to
+-  extracting structured facts only (see vision_extraction.py and
+-  message_extraction.py) -- this module has no opinion on prompt content,
+-  it only transports the request/response and meters token usage.
+-- Token usage (model, input tokens, output tokens) for every call is
+-  recorded in-process via `USAGE_LOG` so `code/evaluation/usage_report.md`
+-  can be generated from a real run.
++Standard-library clients for Anthropic and a loopback llama.cpp server.
++The CSV engine uses Anthropic for uncached evidence and the submitted dataset
++has pre-cached evidence. The website's optional live planner can use either
++client with verified payment date options. Anthropic credentials come from
++``ANTHROPIC_API_KEY``. Successful calls record token usage in ``USAGE_LOG``.
+ """
+ 
+ from __future__ import annotations
+ 
+ import base64
++import http.client
+ import json
+ import os
+ import urllib.error
+ import urllib.request
++from urllib.parse import urlsplit
+ from dataclasses import dataclass, field
+ from typing import List, Optional
+ 
+@@ -61,7 +47,7 @@
+     return bool(os.environ.get("ANTHROPIC_API_KEY"))
+ 
+ 
+-def _post(payload: dict) -> dict:
++def _post(payload: dict, *, timeout: float = 60) -> dict:
+     api_key = os.environ.get("ANTHROPIC_API_KEY")
+     if not api_key:
+         raise LlmNotConfigured("ANTHROPIC_API_KEY is not set")
+@@ -76,7 +62,7 @@
+         method="POST",
+     )
+     try:
+-        with urllib.request.urlopen(req, timeout=60) as resp:
++        with urllib.request.urlopen(req, timeout=timeout) as resp:
+             return json.loads(resp.read().decode("utf-8"))
+     except urllib.error.HTTPError as exc:
+         detail = exc.read().decode("utf-8", errors="replace")
+@@ -86,16 +72,18 @@
+ def call_text(
+     system_prompt: str, user_text: str, purpose: str, model: str = DEFAULT_MODEL,
+     max_tokens: int = 512,
++    *, timeout: float = 60,
+ ) -> str:
+-    """Text-only extraction call (used for messages). Returns the raw text
+-    of the model's reply (expected to be a single JSON object/array)."""
++    """Return the raw text from an Anthropic message."""
+     payload = {
+         "model": model,
+         "max_tokens": max_tokens,
+         "system": system_prompt,
+         "messages": [{"role": "user", "content": user_text}],
+     }
+-    result = _post(payload)
++    if purpose == "purchase_planning":
++        payload["temperature"] = 0
++    result = _post(payload) if timeout == 60 else _post(payload, timeout=timeout)
+     usage = result.get("usage", {})
+     USAGE_LOG.append(UsageRecord(
+         purpose=purpose, model=model,
+@@ -104,6 +92,34 @@
+     ))
+     parts = result.get("content", [])
+     return "".join(p.get("text", "") for p in parts if p.get("type") == "text")
++
++
++def call_llama_cpp(system_prompt, user_text, *, model, origin, timeout, max_tokens):
++    address = urlsplit(origin)
++    if (address.scheme != "http" or address.hostname not in {"127.0.0.1", "::1"}
++            or address.username is not None or address.path not in {"", "/"} or address.query or address.fragment):
++        raise ValueError("Set PLANNER_LOCAL_URL to a loopback HTTP origin.")
++    payload = json.dumps({
++        "model": model, "temperature": 0, "max_tokens": max_tokens, "cache_prompt": False,
++        "messages": [
++            {"role": "system", "content": system_prompt},
++            {"role": "user", "content": user_text},
++        ],
++    })
++    connection = http.client.HTTPConnection(address.hostname, address.port, timeout=timeout)
++    try:
++        connection.request("POST", "/v1/chat/completions", payload, {"Content-Type": "application/json"})
++        response = connection.getresponse()
++        if response.status != 200:
++            raise RuntimeError(f"Local planner returned HTTP {response.status}.")
++        result = json.loads(response.read(65536))
++    finally:
++        connection.close()
++    if result.get("model") != model:
++        raise RuntimeError("Local planner model does not match the configured alias.")
++    usage = result["usage"]
++    USAGE_LOG.append(UsageRecord("purchase_planning", model, usage["prompt_tokens"], usage["completion_tokens"]))
++    return result["choices"][0]["message"]["content"]
+ 
+ 
+ def call_vision(
+diff --git a/code/main.py b/code/main.py
+--- a/code/main.py
++++ b/code/main.py
+@@ -46,6 +46,7 @@
+     UserFinancials,
+     build_user_financials,
+     deduplicate_recurring_projections,
++    project_protected_spending,
+     project_recurring_cashflows,
+ )
+ from explain import generate_explanation
+@@ -152,9 +153,11 @@
+     future_flows = deduplicate_recurring_projections(
+         future_flows, request.request_date, window_end,
+     )
++    future_flows += project_protected_spending(financials, future_flows, request.request_date, window_end)
+ 
+     payment_options = dataset.payment_options_by_request.get(request.request_id, [])
+-    return calculate_decision(request, financials, future_flows, payment_options, fx).to_csv_row()
++    return calculate_decision(request, financials, future_flows, payment_options, fx,
++                              debits_before_credits=True).to_csv_row()
+ 
+ 
+ 
+diff --git a/code/plans.py b/code/plans.py
+--- a/code/plans.py
++++ b/code/plans.py
+@@ -265,6 +265,7 @@
+             timeline.starting_balance,
+             timeline.minimum_balance_to_keep,
+             modified_flows,
++            debits_before_credits=timeline.debits_before_credits,
+         )
+         return is_payment_schedule_safe(modified_timeline, payments_to_rescue)
+ 
+@@ -349,7 +350,8 @@
+                 )
+ 
+         # --- full_payment later (wait) --------------------------------------
+-        if base_earliest_full_date is not None and base_earliest_full_date > request.request_date:
++        if (base_earliest_full_date is not None and base_earliest_full_date > request.request_date
++                and is_payment_schedule_safe(timeline, [(base_earliest_full_date, request.requested_amount)])):
+             plans.append(
+                 Plan(
+                     method="wait",
+diff --git a/code/purchase_planner.py b/code/purchase_planner.py
+new file mode 100644
+--- /dev/null
++++ b/code/purchase_planner.py
+@@ -0,0 +1,62 @@
++"""Model selection over verified, read-only purchase timing options."""
++import json
++import os
++
++import llm_provider
++
++
++PROMPT = """Choose one listed option for a single full-payment purchase.
++The affordability forecast and dates are authoritative. You cannot edit them.
++Use the user's stated goal: earliest, maximize flexibility (prefer the deadline),
++or defer. Prefer an option that meets the deadline when available. If the only
++payment date misses the deadline, defer. If no payment option exists, defer.
++Return exactly one JSON object with a single key, choice, set to a listed ID.
++Do not add dates, amounts, advice, or text."""
++
++
++def choose_plan(goal, options, *, mode):
++    if mode == "offline":
++        # Used in local integration tests only. It makes no model claim.
++        ids = {option["id"] for option in options if option["by_deadline"]}
++        preference = {"earliest": ("earliest", "deadline"),
++                      "flexibility": ("deadline", "earliest"), "defer": ()}[goal]
++        selected = next((item for item in preference if item in ids), "defer")
++        return validate_choice({"choice": selected}, options, "offline")
++    if mode != "live":
++        raise ValueError("Unknown planner mode")
++    raw = request_choice(goal, options, provider=os.environ.get("PLANNER_PROVIDER", "anthropic"),
++                         model=os.environ.get("PLANNER_MODEL", llm_provider.DEFAULT_MODEL),
++                         origin=os.environ.get("PLANNER_LOCAL_URL", "http://127.0.0.1:8081"))
++    return validate_choice(decode_choice(raw), options, "llm")
++
++
++def request_choice(goal, options, *, provider, model, origin=None, timeout=7):
++    user_text = json.dumps({"goal": goal, "options": options}, separators=(",", ":"))
++    if provider == "anthropic":
++        return llm_provider.call_text(PROMPT, user_text, purpose="purchase_planning", model=model,
++                                      max_tokens=96, timeout=timeout)
++    if provider == "llama_cpp":
++        return llm_provider.call_llama_cpp(PROMPT, user_text, model=model, origin=origin,
++                                           max_tokens=96, timeout=timeout)
++    raise ValueError("PLANNER_PROVIDER must be anthropic or llama_cpp.")
++
++
++def decode_choice(raw):
++    def unique_object(pairs):
++        result = dict(pairs)
++        if len(result) != len(pairs):
++            raise ValueError("Duplicate planner field")
++        return result
++    return json.loads(raw, object_pairs_hook=unique_object)
++
++
++def validate_choice(reply, options, source):
++    if not isinstance(reply, dict) or set(reply) != {"choice"}:
++        raise ValueError("Invalid planner response")
++    choice = reply["choice"]
++    selected = next((option for option in options if option["id"] == choice), None)
++    if selected is None or not selected["by_deadline"]:
++        raise ValueError("Unverified planner option")
++    if source not in {"llm", "offline"}:
++        raise ValueError("Invalid planner source")
++    return {"choice": choice, "payment_date": selected["date"], "source": source}
+diff --git a/code/simulate.py b/code/simulate.py
+--- a/code/simulate.py
++++ b/code/simulate.py
+@@ -48,7 +48,7 @@
+     minimum_balance_to_keep: Decimal
+     # Sorted list of (date, cashflows on that date), date > request_date, date <= window_end
+     grouped_flows: List[Tuple[date, List[CashFlow]]]
+-    # Legacy CSV keeps daily netting. Structured callers opt into debit-first checks.
++    # Callers choose whether same-day credits can offset debits before settlement.
+     debits_before_credits: bool = False
+ 
+     def checkpoints(self) -> List[Tuple[date, Decimal]]:
+@@ -121,6 +121,8 @@
+     every remaining day of the forecast window. None if no such date exists
+     within the window."""
+     points = timeline.checkpoints()
++    if any(balance < timeline.minimum_balance_to_keep for _, balance in points):
++        return None
+     if timeline.debits_before_credits:
+         # A discretionary purchase can follow settled credits that day, but
+         # earlier obligations must remain safe before those credits arrive.
+@@ -165,9 +167,12 @@
+     (request_244): an installment schedule with a payment past window_end
+     was silently accepted because the date fell outside every checkpoint
+     this function iterates, so it was never actually evaluated."""
+-    if any(d > timeline.window_end for d, _ in payments):
++    if any(not timeline.request_date <= day <= timeline.window_end or amount <= 0
++           for day, amount in payments):
+         return False
+     points = timeline.checkpoints()
++    if points[-1][0] < timeline.window_end:
++        points.append((timeline.window_end, points[-1][1]))
+     by_date: Dict[date, Decimal] = {}
+     for d, amt in payments:
+         by_date[d] = by_date.get(d, Decimal(0)) + amt
+@@ -175,18 +180,19 @@
+     cumulative_payment = Decimal(0)
+     pay_dates_sorted = sorted(by_date.keys())
+     pi = 0
++    previous_balance = timeline.starting_balance
+     for index, (d, bal) in enumerate(points):
+         before_credit = (timeline.debits_before_credits and index + 1 < len(points)
+                          and points[index + 1][0] == d)
+-        while pi < len(pay_dates_sorted) and (pay_dates_sorted[pi] < d or
+-                (pay_dates_sorted[pi] == d and not before_credit)):
++        while pi < len(pay_dates_sorted) and pay_dates_sorted[pi] < d:
+             cumulative_payment += by_date[pay_dates_sorted[pi]]
++            pi += 1
++            if previous_balance - cumulative_payment < timeline.minimum_balance_to_keep:
++                return False
++        if pi < len(pay_dates_sorted) and pay_dates_sorted[pi] == d and not before_credit:
++            cumulative_payment += by_date[d]
+             pi += 1
+         if bal - cumulative_payment < timeline.minimum_balance_to_keep:
+             return False
+-    # Any payment dates beyond the last checkpoint (shouldn't happen if
+-    # caller kept payments within the window) still need folding in.
+-    while pi < len(pay_dates_sorted):
+-        cumulative_payment += by_date[pay_dates_sorted[pi]]
+-        pi += 1
+-    return True
++        previous_balance = bal
++    return pi == len(pay_dates_sorted)
+diff --git a/code/structured_adapter.py b/code/structured_adapter.py
+--- a/code/structured_adapter.py
++++ b/code/structured_adapter.py
+@@ -114,7 +114,7 @@
+     return result
+ 
+ 
+-def evaluate_snapshot(snapshot: object) -> dict:
++def evaluate_snapshot(snapshot: object, *, planner_mode="off") -> dict:
+     """Evaluate one snapshot without modifying the input or process Decimal state.
+ 
+     Outputs: completed, inputs_incomplete, invalid_input, unsupported_capability.
+@@ -125,7 +125,7 @@
+     try:
+         # A fresh context also isolates callers/threads using non-default precision.
+         with localcontext(Context(prec=64, rounding=ROUND_HALF_UP)):
+-            return _evaluate(snapshot, envelope)
++            return _evaluate(snapshot, envelope, planner_mode)
+     except InputIssue as issue:
+         return {**envelope, "outcome": issue.outcome, "decision": None, "error": {
+             "code": issue.outcome,
+@@ -135,7 +135,7 @@
+         }}
+ 
+ 
+-def _evaluate(snapshot, envelope):
++def _evaluate(snapshot, envelope, planner_mode):
+     root = _object(snapshot, "$", {"schema_version", "capability", "request_id", "snapshot_id",
+                                    "subject_ref", "assembled_at", "profile", "coverage", "events", "purchase"})
+     try:
+@@ -169,7 +169,7 @@
+         raise InputIssue("profile.balance_basis", "settled_cash_basis_must_be_confirmed")
+ 
+     purchase = _object(root.get("purchase"), "purchase", {"item_name", "request_date", "requested_amount",
+-                                                        "desired_completion_date"})
++                                                        "desired_completion_date", "planning_goal"})
+     item = _text(purchase.get("item_name"), "purchase.item_name")
+     request_date = _day(purchase.get("request_date"), "purchase.request_date")
+     if request_date > date.max - timedelta(days=90):
+@@ -181,6 +181,8 @@
+     deadline = _day(purchase.get("desired_completion_date"), "purchase.desired_completion_date")
+     if not request_date <= deadline <= horizon:
+         _invalid("purchase.desired_completion_date", "must_be_within_forecast")
++    goal = _enum(purchase.get("planning_goal", "earliest"), "purchase.planning_goal",
++                 {"earliest", "flexibility", "defer"})
+ 
+     coverage = _object(root.get("coverage"), "coverage", {"expected_debits_complete_through",
+         "confirmed_by_user", "recurrence_inference", "same_day_cash_flow_ordering"})
+@@ -283,8 +285,7 @@
+     result = calculate_decision(model_request, financials, flows, [], FxConverter([]),
+                                 debits_before_credits=debit_first)
+     timeline = build_timeline(request_date, balance, reserve, flows, debits_before_credits=debit_first)
+-    # Legacy wait candidates do not verify reserve before their payment date.
+-    # Enforce the documented whole-window rule only at the structured boundary.
++    # Independently verify the returned schedule at the service boundary.
+     if result.best and not is_payment_schedule_safe(timeline, result.best.payments):
+         result = replace(result, best=None, earliest_date_for_full_payment=None, explanation=generate_explanation(
+             model_request, model_profile, financials, None, result.amount_safe_to_pay))
+@@ -294,6 +295,18 @@
+         warn("baseline_reserve_breach")
+     if plan and not plan.completes_by_deadline:
+         warn("desired_completion_date_not_met")
++    planning = {}
++    if planner_mode != "off":
++        from purchase_planner import choose_plan
++        options = [{"id": "defer", "date": None, "by_deadline": True}]
++        earliest = result.earliest_date_for_full_payment
++        for choice, day in (("earliest", earliest), ("deadline", deadline)):
++            if goal != "defer" and day and is_payment_schedule_safe(timeline, [(day, amount)]):
++                options.append({"id": choice, "date": day.isoformat(), "by_deadline": day <= deadline})
++        try:
++            planning["planner"] = choose_plan(goal, options, mode=planner_mode)
++        except Exception:
++            warn("ai_plan_unavailable")
+     return {**envelope, "engine_version": ENGINE_VERSION, "outcome": "completed",
+             "forecast_end_date": horizon.isoformat(), "decision": {
+                 "currency": currency, "amount_safe_to_pay": _format(result.amount_safe_to_pay),
+@@ -306,7 +319,7 @@
+                 "spending_changes_needed": [], "completes_by_deadline": bool(plan and plan.completes_by_deadline),
+                 "decision_explanation": result.explanation,
+             }, "limitations": ["supplied_data_only", "no_recurrence_inference", "full_payment_only"],
+-            "warnings": warnings, "normalization": {
++            "warnings": warnings, **planning, "normalization": {
+                 "effective_opening_balance": _format(balance),
+                 "reserved_opening_debit_event_ids": reserved, "excluded_event_ids": excluded,
+             }}

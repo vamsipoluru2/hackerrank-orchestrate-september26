@@ -2,12 +2,26 @@ package com.buyorwait.finance;
 
 import static com.buyorwait.finance.FinancialFactsRequests.*;
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import com.buyorwait.engine.EngineContracts.FieldIssue;
 import com.buyorwait.engine.EngineContracts.Money;
+import com.buyorwait.user.UserRepository;
 import jakarta.validation.Validation;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 
 class FinancialFactsValidationTest {
+    @Test void confirmingCoverageWithoutAnAllowanceIsRejectedBeforeWriting() {
+        var users = mock(UserRepository.class);
+        var records = mock(FinancialRecordRepository.class);
+        var facts = new FinancialFactsService(users, records);
+        var through = LocalDate.of(2027, 1, 17);
+        assertThatThrownBy(() -> facts.updateCoverage(null, new CoverageInput(through, true, null)))
+                .isInstanceOfSatisfying(FinancialFactsException.class, error ->
+                        assertThat(error.fields()).containsExactly(
+                                new FieldIssue("weeklyEssentialAllowance", "confirm_allowance_or_explicit_zero")));
+        verifyNoInteractions(users, records);
+    }
     @Test void javaOnlyDateYearsCannotBeMarkedEngineReady() {
         for (int year : java.util.List.of(0, -1, 10000)) {
             assertThatThrownBy(() -> FinancialDates.requireSupported(LocalDate.of(year, 1, 1), "requestDate"))

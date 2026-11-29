@@ -1,0 +1,1233 @@
+diff --git a/code/decision_core.py b/code/decision_core.py
+--- a/code/decision_core.py
++++ b/code/decision_core.py
+@@ -14,7 +14,8 @@
+ from events import CashFlow, UserFinancials
+ from explain import generate_explanation
+ from fx import FxConverter
+-from plans import Plan, SpendingChange, generate_candidate_plans, choose_best_plan
++from plans import (Plan, SpendingChange, generate_candidate_plans, choose_best_plan,
++                   minimum_reduced_amount, spending_change_ineligibility)
+ from simulate import (build_timeline, amount_safe_to_pay as compute_amount_safe_to_pay,
+                       earliest_date_for_full_payment as compute_earliest_full_date)
+ 
+@@ -135,6 +136,9 @@
+     financials: UserFinancials,
+     payment_options: List[PaymentOption],
+     best: Optional[Plan],
++    *,
++    require_completion_by_deadline: bool = True,
++    fx: Optional[FxConverter] = None,
+ ) -> None:
+     rid = request.request_id
+ 
+@@ -211,6 +215,9 @@
+         if dates != sorted(dates):
+             raise RowValidationError(f"{rid}: payment_plan dates not chronological")
+         last_date = datetime.strptime(dates[-1], "%Y-%m-%d").date()
++        if ((require_completion_by_deadline or method == "partial_payment")
++                and last_date > request.desired_completion_date):
++            raise RowValidationError(f"{rid}: {method} must finish by desired_completion_date")
+ 
+         # --- partial_payment exact two-leg structure (item 1, CRITICAL) -------
+         if method == "partial_payment":
+@@ -233,8 +240,6 @@
+                 )
+             if not (Decimal(0) < amt0 < request.requested_amount):
+                 raise RowValidationError(f"{rid}: partial_payment's first leg must be strictly between 0 and requested_amount")
+-            if last_date > request.desired_completion_date:
+-                raise RowValidationError(f"{rid}: partial_payment must finish by desired_completion_date")
+ 
+         # --- installments must exactly match a supplied option (item 10) ------
+         elif method == "installments":
+@@ -254,8 +259,7 @@
+                     f"supplied option {best.payment_option_id}'s schedule {expected}"
+                 )
+ 
+-        # --- deadline (soft rule elsewhere, hard only for partial_payment above,
+-        # but every method's plan must still land within the 90-day forecast) --
++        # Every method must still land within the 90-day forecast.
+         if last_date > request.request_date + timedelta(days=90):
+             raise RowValidationError(f"{rid}: payment_plan extends beyond the 90-day forecast window")
+ 
+@@ -269,8 +273,9 @@
+         seen_events = set()
+         for a in actions:
+             parts = a.split(":")
+-            if parts[0] not in ("stop", "reduce_to"):
+-                raise RowValidationError(f"{rid}: bad spending change action {a!r}")
++            kind = parts[0]
++            if (kind, len(parts)) not in {("stop", 2), ("reduce_to", 3)}:
++                raise RowValidationError(f"{rid}: malformed spending change action {a!r}")
+             eid = parts[1]
+             if eid in seen_events:
+                 raise RowValidationError(f"{rid}: event {eid} targeted by more than one spending change")
+@@ -283,24 +288,19 @@
+                     f"{rid}: spending change targets {eid}, which is not the anchor of any "
+                     f"detected recurring series for this user"
+                 )
+-            if parts[0] == "stop":
+-                if series.flexibility not in ("stoppable", "reducible_or_stoppable"):
+-                    raise RowValidationError(f"{rid}: {eid} (flexibility={series.flexibility}) cannot be stopped")
+-                if series.category not in profile.expense_categories_user_is_willing_to_stop:
+-                    raise RowValidationError(f"{rid}: user is not willing to stop category {series.category}")
+-            else:
+-                if len(parts) != 3:
+-                    raise RowValidationError(f"{rid}: malformed reduce_to action {a!r}")
+-                if series.flexibility not in ("reducible", "reducible_or_stoppable"):
+-                    raise RowValidationError(f"{rid}: {eid} (flexibility={series.flexibility}) cannot be reduced")
+-                if series.category not in profile.expense_categories_user_is_willing_to_reduce:
+-                    raise RowValidationError(f"{rid}: user is not willing to reduce category {series.category}")
++            reason = spending_change_ineligibility(profile, series, kind)
++            if reason is not None:
++                raise RowValidationError(f"{rid}: {eid}: {reason}")
++            if kind == "reduce_to":
+                 try:
+                     new_amt = Decimal(parts[2])
+                 except InvalidOperation as exc:
+                     raise RowValidationError(f"{rid}: malformed reduce_to amount in {a!r}") from exc
+-                if new_amt < 0:
+-                    raise RowValidationError(f"{rid}: reduce_to amount in {a!r} is negative")
++                if fx is None and series.currency != profile.home_currency:
++                    raise RowValidationError(f"{rid}: a dated FX converter is required for this reduction")
++                minimum = minimum_reduced_amount(series, profile, fx or FxConverter([]), request.request_date)
++                if not new_amt.is_finite() or new_amt < minimum:
++                    raise RowValidationError(f"{rid}: reduce_to amount {a!r} must meet the minimum {minimum}")
+ 
+ 
+ @dataclass(frozen=True)
+@@ -327,7 +327,8 @@
+ 
+ def calculate_decision(request: Request, financials: UserFinancials,
+                        future_flows: List[CashFlow], payment_options: List[PaymentOption],
+-                       fx: FxConverter, *, debits_before_credits: bool = False) -> DecisionEvaluation:
++                       fx: FxConverter, *, debits_before_credits: bool = False,
++                       require_completion_by_deadline: bool = False) -> DecisionEvaluation:
+     """Evaluate already prepared flows; no recurrence/evidence is inferred here."""
+     profile = financials.profile
+     timeline = build_timeline(request.request_date, profile.current_available_balance,
+@@ -338,8 +339,19 @@
+     base_earliest_full = compute_earliest_full_date(timeline, request.requested_amount)
+     candidates = generate_candidate_plans(request, financials, timeline, future_flows,
+                                          payment_options, base_amount_safe, base_earliest_full, fx)
++    missed_deadline = False
++    if require_completion_by_deadline:
++        # CSV treats completion as eligibility. The structured endpoint can report a late advisory.
++        on_time = [candidate for candidate in candidates if candidate.completes_by_deadline]
++        missed_deadline = len(on_time) < len(candidates) or (
++            base_earliest_full is not None and base_earliest_full > request.desired_completion_date
++        )
++        candidates = on_time
+     best = choose_best_plan(candidates)
+     result = DecisionEvaluation(request.request_id, base_amount_safe, base_earliest_full, best,
+-                                generate_explanation(request, profile, financials, best, base_amount_safe))
+-    validate_row(result.to_csv_row(), request, profile, financials, payment_options, best)
++                                generate_explanation(request, profile, financials, best, base_amount_safe,
++                                                     missed_deadline=missed_deadline,
++                                                     full_payment_date=base_earliest_full))
++    validate_row(result.to_csv_row(), request, profile, financials, payment_options, best,
++                 require_completion_by_deadline=require_completion_by_deadline, fx=fx)
+     return result
+diff --git a/code/engine_service.py b/code/engine_service.py
+--- a/code/engine_service.py
++++ b/code/engine_service.py
+@@ -22,6 +22,7 @@
+ MAX_RESPONSE_BYTES = 512 * 1024
+ MAX_EVALUATIONS = 2
+ EVALUATION_SECONDS = 1.5
++MAX_EVALUATION_SECONDS = 12
+ 
+ 
+ class CapacityExhausted(Exception):
+@@ -39,7 +40,7 @@
+ def _evaluate_child(connection, snapshot):
+     """Only fixed failure markers cross the worker boundary, never exception text."""
+     try:
+-        result = evaluate_snapshot(snapshot)
++        result = evaluate_snapshot(snapshot, planner_mode=os.environ.get("PLANNER_MODE", "off"))
+         payload = json.dumps(result, allow_nan=False, ensure_ascii=True).encode("utf-8")
+         if len(payload) > MAX_RESPONSE_BYTES:
+             raise ServiceFailure()
+@@ -56,16 +57,26 @@
+ class IsolatedEvaluator:
+     def __init__(self, *, capacity=MAX_EVALUATIONS, timeout=EVALUATION_SECONDS,
+                  worker=_evaluate_child):
+-        if not 1 <= capacity <= MAX_EVALUATIONS or not 0 < timeout <= EVALUATION_SECONDS:
+-            raise ValueError("Execution limits may only be tightened.")
++        if not 1 <= capacity <= MAX_EVALUATIONS or not 0 < timeout <= MAX_EVALUATION_SECONDS:
++            raise ValueError("Execution limits exceed permitted bounds.")
+         self._slots = threading.BoundedSemaphore(capacity)
+         self._timeout = timeout
+         self._worker = worker
+         self._context = multiprocessing.get_context("spawn")
++        self._subjects = set()
++        self._subject_lock = threading.Lock()
+ 
+     def evaluate(self, snapshot):
+         if not self._slots.acquire(blocking=False):
+             raise CapacityExhausted()
++        subject = snapshot.get("subject_ref") if isinstance(snapshot, dict) else None
++        subject = subject if isinstance(subject, str) and 0 < len(subject) <= 128 else None
++        if subject:
++            with self._subject_lock:
++                if subject in self._subjects:
++                    self._slots.release()
++                    raise CapacityExhausted()
++                self._subjects.add(subject)
+         receiving, sending = self._context.Pipe(duplex=False)
+         process = self._context.Process(target=self._worker, args=(sending, snapshot), daemon=True)
+         stopped = False
+@@ -106,6 +117,9 @@
+             else:
+                 stopped = True
+             if stopped:
++                if subject:
++                    with self._subject_lock:
++                        self._subjects.remove(subject)
+                 self._slots.release()
+             # If the OS cannot reap a worker, retain its capacity slot (fail closed).
+ 
+@@ -213,8 +227,12 @@
+     except ValueError:
+         raise SystemExit("ENGINE_PORT must be an integer between 1024 and 65535.") from None
+     # The host is intentionally not configurable. No debug server, reloader or CORS.
+-    serve(create_app(), host="127.0.0.1", port=port, threads=4, connection_limit=16,
+-          backlog=16, channel_timeout=10, cleanup_interval=1,
++    mode = os.environ.get("PLANNER_MODE", "off")
++    if mode not in {"off", "offline", "live"}:
++        raise SystemExit("PLANNER_MODE must be off, offline or live.")
++    timeout = MAX_EVALUATION_SECONDS if mode == "live" else EVALUATION_SECONDS
++    serve(create_app(evaluator=IsolatedEvaluator(timeout=timeout)), host="127.0.0.1", port=port,
++          threads=4, connection_limit=16, backlog=16, channel_timeout=15, cleanup_interval=1,
+           max_request_body_size=MAX_BYTES, max_request_header_size=16 * 1024,
+           expose_tracebacks=False, clear_untrusted_proxy_headers=True,
+           ident="BuyOrWaitEngine")
+diff --git a/code/events.py b/code/events.py
+--- a/code/events.py
++++ b/code/events.py
+@@ -75,10 +75,9 @@
+ wide synthetic average across *all* transactions in a variable category
+ was also tried and found to materially over-forecast spending the
+ reference answers do not reserve at all (see PHASE1_REPORT.md) -- so
+-"forecast essential variable spending conservatively" is implemented as:
+-apply one recurrence test, uniformly, everywhere, project nothing for a
+-category/description where history does not clearly support a regular
+-cadence, and never invent a category-level aggregate.
++"forecast essential variable spending conservatively" uses a separate
++weekly allowance for protected categories with repeated recent spending.
++The allowance excludes spending already covered by a detected bill.
+ 
+ Foreign-currency income is detected and projected by the exact same rule
+ as domestic income -- there is no currency-based exception. A regular
+@@ -159,9 +158,11 @@
+ from __future__ import annotations
+ 
+ import calendar
++import re
++from collections import Counter, defaultdict
+ from dataclasses import dataclass, replace
+ from datetime import date, timedelta
+-from decimal import Decimal
++from decimal import Decimal, ROUND_CEILING
+ from statistics import median
+ from typing import Dict, List, Optional, Sequence, Tuple
+ 
+@@ -246,6 +247,11 @@
+ 
+ 
+ VARIABLE_ESSENTIAL_CATEGORIES = {"groceries", "transport", "dining", "shopping", "entertainment"}
++VARIABLE_HISTORY_WEEKS = 8
++UNCERTAIN_INCOME_DESCRIPTION = re.compile(
++    r"\b(?:gig|freelanc\w*|commissions?|bonuses|bonus|platform payout|marketplace payout|app earnings)\b",
++    re.IGNORECASE,
++)
+ 
+ 
+ def normalize_event(event: Event, profile: Profile, fx: FxConverter) -> Optional[CashFlow]:
+@@ -291,6 +297,7 @@
+         minimum_allowed_amount=event.minimum_allowed_amount,
+         original_amount=event.amount,
+         original_currency=event.currency,
++        reference_event_id=event.linked_event_id if event.direction == "credit" else None,
+     )
+ 
+ 
+@@ -325,10 +332,17 @@
+     for e in settled_events:
+         if e.amount is None:
+             continue
++        # A regular-looking sequence of paid bonuses or platform payouts is
++        # history. Any future payment still needs its own confirmation.
++        if e.direction == "credit" and (
++            e.event_type in {"refund", "investment_sale"} or e.category == "windfall"
++            or UNCERTAIN_INCOME_DESCRIPTION.search(e.description)
++        ):
++            continue
+         # Request-date awareness: never use a fact that only settled after
+         # the request being evaluated. See the module docstring and
+         # code/tests/test_request_date_leakage.py.
+-        if e.event_date > as_of_date:
++        if e.event_date > as_of_date or (e.settlement_date or e.event_date) > as_of_date:
+             continue
+         groups.setdefault((e.category, e.description), []).append(e)
+ 
+@@ -509,7 +523,16 @@
+     requests for the same user at different dates must never see the same
+     picture if history known at one date differs from the other."""
+     profile = dataset.profiles[user_id]
+-    events = dataset.events_by_user.get(user_id, [])
++    # A future settled credit is a later observation, not a confirmation
++    # available at request time. Keep scheduled cash flows and known debits
++    # incurred on or before the request even when payment is still ahead.
++    events = [
++        event for event in dataset.events_by_user.get(user_id, [])
++        if event.status != "settled" or (
++            event.event_date <= as_of_date
++            and (event.direction != "credit" or (event.settlement_date or event.event_date) <= as_of_date)
++        )
++    ]
+ 
+     unresolved: List[Event] = [e for e in events if e.amount is None and e.direction != "non_cash"
+                                 and e.status not in ("cancelled", "failed", "unrealized")]
+@@ -545,24 +568,26 @@
+         for s in regular_series
+     ]
+ 
+-    # Categories whose spend is genuinely covered by a detected regular
+-    # series are not double-reserved here.
+-    covered_keys = {(s.category, s.description) for s in regular_series}
+-    var_rate: Dict[str, Decimal] = {}
+-    var_anchor: Dict[str, date] = {}
+-    settled_as_of = [e for e in settled if e.event_date <= as_of_date]
+-    if settled_as_of:
+-        full_span = (max(e.event_date for e in settled_as_of) - min(e.event_date for e in settled_as_of)).days
+-        if full_span > 0:
+-            by_cat: Dict[str, List[Event]] = {}
+-            for e in settled_as_of:
+-                if e.category in VARIABLE_ESSENTIAL_CATEGORIES and e.direction == "debit" \
+-                        and (e.category, e.description) not in covered_keys:
+-                    by_cat.setdefault(e.category, []).append(e)
+-            for category, evs in by_cat.items():
+-                total = sum((e.amount for e in evs), start=Decimal(0))
+-                var_rate[category] = total / Decimal(full_span)
+-                var_anchor[category] = max(e.event_date for e in evs)
++    covered_keys = {(s.category, s.description) for s in regular_series if s.direction == "debit"}
++    protected = profile.expense_categories_to_protect & VARIABLE_ESSENTIAL_CATEGORIES
++    history_by_category: Dict[str, List[CashFlow]] = defaultdict(list)
++    history_days = VARIABLE_HISTORY_WEEKS * 7
++    for event in settled:
++        if event.direction != "debit":
++            continue
++        flow = ledger[event.event_id]
++        days_ago = (as_of_date - flow.flow_date).days
++        if (event.event_date <= as_of_date and 0 <= days_ago < history_days and flow.amount < 0
++                and flow.category in protected and (flow.category, flow.description) not in covered_keys):
++            history_by_category[flow.category].append(flow)
++
++    var_rate = {}
++    var_anchor = {}
++    for category, flows in history_by_category.items():
++        active_weeks = {(as_of_date - flow.flow_date).days // 7 for flow in flows}
++        if len(flows) >= VARIABLE_HISTORY_WEEKS and len(active_weeks) >= VARIABLE_HISTORY_WEEKS // 2:
++            var_rate[category] = sum(-flow.amount for flow in flows) / Decimal(history_days)
++            var_anchor[category] = max(flow.flow_date for flow in flows)
+ 
+     return UserFinancials(
+         profile=profile,
+@@ -580,7 +605,7 @@
+     window_start: date,
+     window_end: date,
+ ) -> List[CashFlow]:
+-    """Project regular-series and variable-category recurring cash flows
++    """Project regular-series cash flows
+     strictly after ``window_start`` (the request_date; already-settled and
+     already-scheduled/pending rows cover up to and including it) through
+     ``window_end`` inclusive."""
+@@ -619,18 +644,36 @@
+             )
+             next_date = step(next_date)
+ 
+-    # NOTE: a category-level aggregate reservation for the high-frequency
+-    # variable-essential categories (groceries/transport/dining/shopping/
+-    # entertainment) was prototyped here and tested against all 25 samples.
+-    # It was net harmful: it fixed one sample's date but broke several
+-    # clearly affordable_now cases into false not_affordable results, and
+-    # dropped the fully-correct count from 4/25 to 1/25. So it is
+-    # deliberately NOT applied -- see the module docstring and
+-    # PHASE1_REPORT.md for the full investigation. `variable_category_rate`
+-    # is still computed on UserFinancials (unused by projection for now) so
+-    # this remains easy to revisit with a better-calibrated model later.
+-
+     return out
++
++
++def project_protected_spending(financials: UserFinancials, future_flows: Sequence[CashFlow],
++                               start: date, end: date) -> List[CashFlow]:
++    """Reserve a weekly allowance from protected spending with recent evidence."""
++    rates = financials.variable_category_rate
++    if not rates:
++        return []
++    covered_keys = {(s.category, s.description) for s in financials.regular_series if s.direction == "debit"}
++    known = Counter()
++    for flow in future_flows:
++        if (flow.source == "ledger" and flow.amount < 0 and flow.category in rates and start < flow.flow_date <= end
++                and (flow.category, flow.description) not in covered_keys):
++            week = ((flow.flow_date - start).days - 1) // 7
++            known[week, flow.category] -= flow.amount
++
++    reserves = []
++    days = (end - start).days
++    for offset in range(0, days, 7):
++        for category, rate in sorted(rates.items()):
++            allowance = (rate * min(7, days - offset)).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
++            remaining = allowance - known[offset // 7, category]
++            if remaining > 0:
++                reserves.append(CashFlow(
++                    start + timedelta(days=offset + 1), -remaining, category,
++                    "Protected spending allowance", None, "essential_reserve",
++                    "fixed", None, remaining, financials.profile.home_currency,
++                ))
++    return reserves
+ 
+ 
+ def deduplicate_recurring_projections(
+@@ -638,55 +681,52 @@
+     window_start: date,
+     window_end: date,
+ ) -> List[CashFlow]:
+-    """Remove only recurring projections represented by a real future ledger flow.
+-
+-    A projected occurrence is suppressed when, and only when, a real ledger
+-    cashflow in the request's forecast window has the same date, category, and
+-    debit/credit direction. The comparison intentionally ignores amount and
+-    description: a confirmed ledger occurrence is authoritative even when its
+-    amount differs from the historical estimate used by the projection.
+-
+-    Historical settled flows cannot suppress a projection because only flows
+-    strictly after ``window_start`` and through ``window_end`` participate in
+-    the ledger key set. Ledger flows are never removed or compared to each
+-    other.
+-
+-    Phase 5A-hardening (B2): this also collapses a message-added future flow
+-    (facts.py's ``confirmed_future_income`` / ``salary_change`` resumption,
+-    which set ``reference_event_id=None`` since they have no series anchor)
+-    against a real ledger flow landing on the exact same date, category, and
+-    direction -- the same evidence a message confirms is, by construction,
+-    the same real-world payment a scheduled/pending ledger row already
+-    represents, so counting both would double the income. An earlier version
+-    of this function only ever applied this check to a true series
+-    projection (``reference_event_id is not None``), silently letting a
+-    message-created flow double-count against a same-day ledger row. The key
+-    is still exact date + category + direction only, with no amount or
+-    description comparison and no tolerance window, so a genuinely distinct
+-    same-day obligation (a different category, or the opposite direction) is
+-    never touched, and two real ledger flows are never compared to each
+-    other.
+-    """
+-    ledger_keys = set()
+-    for cf in future_flows:
+-        if (
+-            cf.source == "ledger"
+-            and cf.event_id is not None
+-            and window_start < cf.flow_date <= window_end
+-        ):
+-            direction = "credit" if cf.amount > 0 else "debit" if cf.amount < 0 else None
+-            if direction is not None:
+-                ledger_keys.add((cf.flow_date, cf.category, direction))
+-
+-    deduplicated: List[CashFlow] = []
+-    for cf in future_flows:
+-        is_recurring_projection = (
+-            cf.source == "recurring_projection"
+-            and window_start < cf.flow_date <= window_end
++    """Keep each ledger occurrence and suppress only its projected counterpart."""
++    debit_keys = set()
++    credit_ledger = defaultdict(list)
++    credit_projections = defaultdict(list)
++    for flow in future_flows:
++        if not window_start < flow.flow_date <= window_end:
++            continue
++        key = (flow.flow_date, flow.category)
++        if flow.source == "ledger" and flow.event_id:
++            if flow.amount < 0:
++                debit_keys.add(key)
++            elif flow.amount > 0:
++                credit_ledger[key].append(flow)
++        elif flow.source == "recurring_projection" and flow.amount > 0:
++            credit_projections[key].append(flow)
++
++    replaced = set()
++    for key, posted in credit_ledger.items():
++        candidates = list(credit_projections.get(key, ()))
++        generic_payroll = []
++        for actual in posted:
++            if actual.reference_event_id:
++                target = next((flow for flow in candidates if flow.reference_event_id == actual.reference_event_id), None)
++            else:
++                target = next((flow for flow in candidates if (
++                    flow.description == actual.description or flow.description.startswith(actual.description + " (")
++                )), None)
++            if target is not None:
++                candidates.remove(target)
++                replaced.add(id(target))
++            elif actual.category == "salary" and actual.description.casefold() == "next confirmed salary":
++                generic_payroll.append(actual)
++
++        # The supplied CSV uses this label for a booked primary payroll
++        # without a series name. A single ledger credit replaces at most one.
++        for _actual in generic_payroll:
++            if candidates:
++                target = max(candidates, key=lambda flow: flow.amount)
++                candidates.remove(target)
++                replaced.add(id(target))
++
++    return [
++        flow for flow in future_flows
++        if id(flow) not in replaced and not (
++            flow.source == "recurring_projection" and flow.amount < 0
++            and (flow.flow_date, flow.category) in debit_keys
++            and window_start < flow.flow_date <= window_end
+         )
+-        direction = "credit" if cf.amount > 0 else "debit" if cf.amount < 0 else None
+-        if is_recurring_projection and direction is not None:
+-            if (cf.flow_date, cf.category, direction) in ledger_keys:
+-                continue
+-        deduplicated.append(cf)
+-    return deduplicated
++    ]
+diff --git a/code/explain.py b/code/explain.py
+--- a/code/explain.py
++++ b/code/explain.py
+@@ -15,6 +15,7 @@
+ 
+ from __future__ import annotations
+ 
++from datetime import date
+ from decimal import Decimal
+ from typing import List, Optional
+ 
+@@ -46,11 +47,20 @@
+     financials: UserFinancials,
+     plan: Optional[Plan],
+     base_amount_safe_to_pay: Decimal,
++    *,
++    missed_deadline: bool = False,
++    full_payment_date: Optional[date] = None,
+ ) -> str:
+     currency = profile.home_currency
+     min_bal = _fmt_money(profile.minimum_balance_to_keep, currency)
+ 
+     if plan is None:
++        if missed_deadline:
++            deadline = request.desired_completion_date
++            explanation = f"No safe eligible plan completes the request by {deadline.isoformat()}."
++            if full_payment_date is not None and full_payment_date > deadline:
++                explanation += f" The earliest financially safe date for full payment is {full_payment_date.isoformat()}."
++            return explanation
+         if base_amount_safe_to_pay > 0:
+             return (
+                 f"Do not proceed with the {_fmt_money(request.requested_amount, currency)} request. "
+diff --git a/code/facts.py b/code/facts.py
+--- a/code/facts.py
++++ b/code/facts.py
+@@ -93,9 +93,9 @@
+ from __future__ import annotations
+ 
+ from dataclasses import dataclass
+-from datetime import date, datetime, timedelta
++from datetime import date, datetime, time, timedelta, timezone
+ from decimal import Decimal
+-from typing import Dict, List, Optional
++from typing import Dict, List, Mapping, Optional
+ 
+ from events import CashFlow, UserFinancials, RecurringSeries, add_months
+ 
+@@ -132,14 +132,27 @@
+     sent_at: str
+     confidence: float
+     note: str = ""
++    recurs_monthly: Optional[bool] = None
+ 
+     def __post_init__(self):
+         if self.fact_type not in FACT_TYPES:
+             raise ValueError(f"Unknown fact_type {self.fact_type!r}")
+ 
+ 
+-def _sent_at_key(fact: MessageFact) -> str:
+-    return fact.sent_at or ""
++def evidence_time(value: str) -> Optional[datetime]:
++    """Return UTC availability, using end of day for a date-only record."""
++    value = value.strip()
++    try:
++        if len(value) == 10:
++            return datetime.combine(date.fromisoformat(value), time.max, timezone.utc)
++        timestamp = datetime.fromisoformat(value)
++        return timestamp.astimezone(timezone.utc) if timestamp.tzinfo is not None else None
++    except (ValueError, OverflowError):
++        return None
++
++
++def _sent_at_key(fact: MessageFact) -> datetime:
++    return evidence_time(fact.sent_at) or datetime.min.replace(tzinfo=timezone.utc)
+ 
+ 
+ def resolve_conflicts(facts: List[MessageFact]) -> List[MessageFact]:
+@@ -184,7 +197,8 @@
+ 
+ 
+ def _dominant_active_series(
+-    regular_series: List[RecurringSeries], category: str, from_date: date
++    regular_series: List[RecurringSeries], category: str, from_date: date,
++    linked: Optional[CashFlow] = None,
+ ) -> Optional[RecurringSeries]:
+     """The user's single DOMINANT (largest typical_amount) credit series for
+     ``category`` -- mirroring events.py's own dominance convention
+@@ -204,6 +218,11 @@
+     docstring's "Interaction hardening" section (B1, "do not merge unrelated
+     salaries")."""
+     candidates = [s for s in regular_series if s.category == category and s.direction == "credit"]
++    if linked is not None and linked.amount > 0 and linked.category == category:
++        candidates = [s for s in candidates if (
++            s.last_occurrence_event_id in {linked.event_id, linked.reference_event_id}
++            or s.description == linked.description
++        )]
+     if not candidates:
+         return None
+     dominant = max(candidates, key=lambda s: s.typical_amount)
+@@ -220,6 +239,8 @@
+     window_end: date,
+     home_currency: str,
+     fx,
++    *,
++    known_ledger: Optional[Mapping[str, CashFlow]] = None,
+ ) -> List[CashFlow]:
+     """Post-process the already-projected cash flows and the ledger's future
+     flows according to the resolved, actionable facts. Returns a new list;
+@@ -228,8 +249,14 @@
+     detected series) are ever applied."""
+     flows = list(future_flows)
+     facts = resolve_conflicts(facts)
++    ledger = known_ledger if known_ledger is not None else {
++        flow.event_id: flow for flow in future_flows if flow.event_id and flow.source == "ledger"
++    }
+ 
+     for f in facts:
++        if not f.confirmed:
++            continue
++        linked = ledger.get(f.related_event_id) if f.related_event_id else None
+         if f.fact_type == "event_cancellation" and f.related_event_id:
+             flows = [cf for cf in flows if cf.event_id != f.related_event_id]
+ 
+@@ -303,7 +330,7 @@
+             # message is resuming), there is nothing of this user's own to
+             # match against, so the loop below updates nothing and falls
+             # through to the creation path.
+-            target_series = _dominant_active_series(regular_series, category, effective)
++            target_series = _dominant_active_series(regular_series, category, effective, linked)
+             new_flows = []
+             updated_any = False
+             for cf in flows:
+@@ -322,7 +349,8 @@
+                 else:
+                     new_flows.append(cf)
+             flows = new_flows
+-            if not updated_any and request_date < effective <= window_end:
++            already_booked = linked is not None and linked.amount > 0 and linked.flow_date == effective
++            if not updated_any and not already_booked and request_date < effective <= window_end:
+                 # No existing projected occurrence of this category to
+                 # update -- e.g. a recently-interrupted income stream (a
+                 # real gap in settled history, not yet 3 occurrences under
+@@ -341,7 +369,9 @@
+                     minimum_allowed_amount=None, original_amount=f.amount,
+                     original_currency=f.currency or home_currency, reference_event_id=None,
+                 ))
+-                if _dominant_active_series(regular_series, category, effective) is None:
++                # Older typed salary-change callers express an ongoing series
++                # update. CSV extraction explicitly distinguishes a single payment.
++                if f.recurs_monthly is not False and _dominant_active_series(regular_series, category, effective) is None:
+                     next_date = add_months(effective, 1)
+                     while next_date <= window_end:
+                         flows.append(CashFlow(
+@@ -357,21 +387,19 @@
+             settle = f.settlement_date or f.effective_date
+             if settle is not None and request_date < settle <= window_end:
+                 home_amount = fx.convert(f.amount, f.currency or home_currency, home_currency, settle)
+-                flows.append(CashFlow(
+-                    flow_date=settle, amount=home_amount,
+-                    category=f.target_category or "salary",
+-                    description=f"Confirmed future income (message {f.message_id})",
+-                    event_id=None, source="recurring_projection", flexibility="fixed",
+-                    minimum_allowed_amount=None, original_amount=f.amount,
+-                    original_currency=f.currency or home_currency, reference_event_id=None,
+-                ))
+-                # A brand-new confirmed income source with no prior ACTIVE
+-                # dominant series continues monthly from this anchor
+-                # (matches every "first salary" sample in the dataset, which
+-                # is always monthly). A dominant series that is
+-                # lifecycle-capped by ``settle`` does not count as covering
+-                # it -- see `_dominant_active_series` (B1).
+-                if _dominant_active_series(regular_series, f.target_category or "salary", settle) is None:
++                if linked is None or linked.amount <= 0:
++                    flows.append(CashFlow(
++                        flow_date=settle, amount=home_amount,
++                        category=f.target_category or "salary",
++                        description=f"Confirmed future income (message {f.message_id})",
++                        event_id=None, source="recurring_projection" if f.recurs_monthly else "confirmed_income",
++                        flexibility="fixed", minimum_allowed_amount=None, original_amount=f.amount,
++                        original_currency=f.currency or home_currency, reference_event_id=None,
++                    ))
++                # Confirmation of one payment is not evidence of a cadence.
++                if f.recurs_monthly and _dominant_active_series(
++                    regular_series, f.target_category or "salary", settle
++                ) is None:
+                     next_date = add_months(settle, 1)
+                     while next_date <= window_end:
+                         flows.append(CashFlow(
+diff --git a/code/llm_provider.py b/code/llm_provider.py
+--- a/code/llm_provider.py
++++ b/code/llm_provider.py
+@@ -2,36 +2,22 @@
+ llm_provider.py
+ ----------------
+ 
+-Thin, dependency-free wrapper around the Anthropic Messages API, used only
+-as a fallback when the extraction cache (``code/cache/*.json``) does not
+-already have an entry for a given image_id/message_id. The dataset's 16
+-images and 215 messages are fixed and fully pre-cached (see
+-``code/cache/image_facts.json`` and ``code/cache/message_facts.json``), so a
+-normal run of this submission needs no API key at all. This module exists
+-so the extraction pipeline is genuinely runnable end-to-end against new
+-evidence too, not just the 16/215 already known.
+-
+-Design constraints (see AGENTS.md / problem_statement.md):
+-- Reads the API key from the ``ANTHROPIC_API_KEY`` environment variable
+-  only. Never hardcoded, never logged.
+-- No third-party SDK dependency -- uses the standard library
+-  ``urllib.request`` so the base submission has zero extra pip installs.
+-- Every call site passes a system prompt that restricts the model to
+-  extracting structured facts only (see vision_extraction.py and
+-  message_extraction.py) -- this module has no opinion on prompt content,
+-  it only transports the request/response and meters token usage.
+-- Token usage (model, input tokens, output tokens) for every call is
+-  recorded in-process via `USAGE_LOG` so `code/evaluation/usage_report.md`
+-  can be generated from a real run.
++Standard-library clients for Anthropic and a loopback llama.cpp server.
++The CSV engine uses Anthropic for uncached evidence and the submitted dataset
++has pre-cached evidence. The website's optional live planner can use either
++client with verified payment date options. Anthropic credentials come from
++``ANTHROPIC_API_KEY``. Successful calls record token usage in ``USAGE_LOG``.
+ """
+ 
+ from __future__ import annotations
+ 
+ import base64
++import http.client
+ import json
+ import os
+ import urllib.error
+ import urllib.request
++from urllib.parse import urlsplit
+ from dataclasses import dataclass, field
+ from typing import List, Optional
+ 
+@@ -61,7 +47,7 @@
+     return bool(os.environ.get("ANTHROPIC_API_KEY"))
+ 
+ 
+-def _post(payload: dict) -> dict:
++def _post(payload: dict, *, timeout: float = 60) -> dict:
+     api_key = os.environ.get("ANTHROPIC_API_KEY")
+     if not api_key:
+         raise LlmNotConfigured("ANTHROPIC_API_KEY is not set")
+@@ -76,7 +62,7 @@
+         method="POST",
+     )
+     try:
+-        with urllib.request.urlopen(req, timeout=60) as resp:
++        with urllib.request.urlopen(req, timeout=timeout) as resp:
+             return json.loads(resp.read().decode("utf-8"))
+     except urllib.error.HTTPError as exc:
+         detail = exc.read().decode("utf-8", errors="replace")
+@@ -86,16 +72,18 @@
+ def call_text(
+     system_prompt: str, user_text: str, purpose: str, model: str = DEFAULT_MODEL,
+     max_tokens: int = 512,
++    *, timeout: float = 60,
+ ) -> str:
+-    """Text-only extraction call (used for messages). Returns the raw text
+-    of the model's reply (expected to be a single JSON object/array)."""
++    """Return the raw text from an Anthropic message."""
+     payload = {
+         "model": model,
+         "max_tokens": max_tokens,
+         "system": system_prompt,
+         "messages": [{"role": "user", "content": user_text}],
+     }
+-    result = _post(payload)
++    if purpose == "purchase_planning":
++        payload["temperature"] = 0
++    result = _post(payload) if timeout == 60 else _post(payload, timeout=timeout)
+     usage = result.get("usage", {})
+     USAGE_LOG.append(UsageRecord(
+         purpose=purpose, model=model,
+@@ -104,6 +92,34 @@
+     ))
+     parts = result.get("content", [])
+     return "".join(p.get("text", "") for p in parts if p.get("type") == "text")
++
++
++def call_llama_cpp(system_prompt, user_text, *, model, origin, timeout, max_tokens):
++    address = urlsplit(origin)
++    if (address.scheme != "http" or address.hostname not in {"127.0.0.1", "::1"}
++            or address.username is not None or address.path not in {"", "/"} or address.query or address.fragment):
++        raise ValueError("Set PLANNER_LOCAL_URL to a loopback HTTP origin.")
++    payload = json.dumps({
++        "model": model, "temperature": 0, "max_tokens": max_tokens, "cache_prompt": False,
++        "messages": [
++            {"role": "system", "content": system_prompt},
++            {"role": "user", "content": user_text},
++        ],
++    })
++    connection = http.client.HTTPConnection(address.hostname, address.port, timeout=timeout)
++    try:
++        connection.request("POST", "/v1/chat/completions", payload, {"Content-Type": "application/json"})
++        response = connection.getresponse()
++        if response.status != 200:
++            raise RuntimeError(f"Local planner returned HTTP {response.status}.")
++        result = json.loads(response.read(65536))
++    finally:
++        connection.close()
++    if result.get("model") != model:
++        raise RuntimeError("Local planner model does not match the configured alias.")
++    usage = result["usage"]
++    USAGE_LOG.append(UsageRecord("purchase_planning", model, usage["prompt_tokens"], usage["completion_tokens"]))
++    return result["choices"][0]["message"]["content"]
+ 
+ 
+ def call_vision(
+diff --git a/code/main.py b/code/main.py
+--- a/code/main.py
++++ b/code/main.py
+@@ -33,7 +33,7 @@
+ import csv
+ import sys
+ from dataclasses import replace
+-from datetime import date, datetime, timedelta
++from datetime import date, datetime, time, timedelta, timezone
+ from decimal import Decimal, InvalidOperation, ROUND_DOWN, ROUND_HALF_UP
+ from pathlib import Path
+ from typing import Dict, List, Optional, Tuple
+@@ -46,10 +46,11 @@
+     UserFinancials,
+     build_user_financials,
+     deduplicate_recurring_projections,
++    project_protected_spending,
+     project_recurring_cashflows,
+ )
+ from explain import generate_explanation
+-from facts import apply_facts_to_flows
++from facts import apply_facts_to_flows, evidence_time
+ from fx import FxConverter
+ from message_extraction import get_message_facts
+ from plans import Plan, SpendingChange, choose_best_plan, generate_candidate_plans
+@@ -133,28 +134,30 @@
+     projected = project_recurring_cashflows(financials, fx, request.request_date, window_end)
+     future_flows = future_ledger + projected
+ 
+-    # Phase 2B/2C/2D: extract this user's message facts, resolve conflicts,
+-    # and merge them into the projected cash flows. Nothing below this line
+-    # (simulate.py, plans.py) changed from Phase 1 -- the LLM/rule-based
+-    # extraction layer only ever supplies CashFlow-shaped evidence into the
+-    # same deterministic pipeline.
++    # A date-only CSV request has no within-day ordering. Only notices known
++    # by the start of that UTC day may affect the forecast or enter conflict resolution.
++    cutoff = datetime.combine(request.request_date, time.min, timezone.utc)
+     message_facts = []
+     for msg in dataset.messages_by_user.get(request.user_id, []):
+-        message_facts.extend(get_message_facts(msg))
++        if msg.request_id and msg.request_id != request.request_id:
++            continue
++        available = evidence_time(msg.sent_at)
++        if available is not None and available <= cutoff:
++            message_facts.extend(get_message_facts(msg))
+     future_flows = apply_facts_to_flows(
+         message_facts, future_flows, financials.regular_series,
+         request.request_date, window_end, profile.home_currency, fx,
++        known_ledger=financials.ledger_cashflows_by_event_id,
+     )
+-    # A scheduled/pending ledger row can already represent the next occurrence
+-    # of a detected recurring series, even when its description differs. Keep
+-    # the real future ledger flow and suppress only the matching recurring
+-    # projection by exact date, category, and debit/credit direction.
++    # Keep a known ledger payment and remove the forecast occurrence it represents.
+     future_flows = deduplicate_recurring_projections(
+         future_flows, request.request_date, window_end,
+     )
++    future_flows += project_protected_spending(financials, future_flows, request.request_date, window_end)
+ 
+     payment_options = dataset.payment_options_by_request.get(request.request_id, [])
+-    return calculate_decision(request, financials, future_flows, payment_options, fx).to_csv_row()
++    return calculate_decision(request, financials, future_flows, payment_options, fx,
++                              debits_before_credits=True, require_completion_by_deadline=True).to_csv_row()
+ 
+ 
+ 
+diff --git a/code/message_extraction.py b/code/message_extraction.py
+--- a/code/message_extraction.py
++++ b/code/message_extraction.py
+@@ -113,6 +113,20 @@
+     return [d for _pos, d in found]
+ 
+ 
++def _has_monthly_payroll_evidence(message: Message, fact_type: str) -> bool:
++    """Classify continuation from the original notice, including for old cache entries."""
++    if fact_type not in {"confirmed_future_income", "salary_change"}:
++        return False
++    text = message.message_text.lower()
++    if any(phrase in text for phrase in ("one-time", "one time", "satu kali", "completed job only")):
++        return False
++    return any(phrase in text for phrase in (
++        "first salary", "gaji pertama", "continues monthly",
++        "monthly salary", "regular salary of", "gaji bulanan", "resumes on",
++        "confirmed base salary", "gaji pokok yang dikonfirmasi",
++    ))
++
++
+ def _base(message: Message, fact_type: str, **kwargs) -> MessageFact:
+     defaults = dict(
+         message_id=message.message_id, user_id=message.user_id,
+@@ -120,7 +134,7 @@
+         fact_type=fact_type, amount=None, currency=None, percentage_change=None,
+         effective_date=None, settlement_date=None, target_category=None,
+         confirmed=False, source_type=message.source_type, sent_at=message.sent_at,
+-        confidence=0.85, note="",
++        confidence=0.85, note="", recurs_monthly=_has_monthly_payroll_evidence(message, fact_type),
+     )
+     defaults.update(kwargs)
+     return MessageFact(**defaults)
+@@ -378,6 +392,7 @@
+         target_category=raw.get("target_category"), confirmed=bool(raw.get("confirmed", False)),
+         source_type=message.source_type, sent_at=message.sent_at,
+         confidence=float(raw.get("confidence", 0.5)), note=raw.get("note", ""),
++        recurs_monthly=_has_monthly_payroll_evidence(message, raw["fact_type"]),
+     )
+ 
+ 
+diff --git a/code/plans.py b/code/plans.py
+--- a/code/plans.py
++++ b/code/plans.py
+@@ -62,10 +62,10 @@
+ 
+ from dataclasses import dataclass, field
+ from datetime import date, timedelta
+-from decimal import Decimal
++from decimal import Decimal, ROUND_CEILING
+ from typing import Dict, List, Optional, Tuple
+ 
+-from data_loader import PaymentOption, Request
++from data_loader import PaymentOption, Profile, Request
+ from events import CashFlow, RecurringSeries, UserFinancials
+ from fx import FxConverter
+ from simulate import (
+@@ -190,6 +190,34 @@
+     return out
+ 
+ 
++def spending_change_ineligibility(profile: Profile, series: RecurringSeries, kind: str) -> Optional[str]:
++    if series.category in profile.expense_categories_to_protect:
++        return f"category {series.category} is protected"
++    if series.direction != "debit":
++        return "only recurring expenses can be changed"
++    if kind == "stop":
++        if series.flexibility not in ("stoppable", "reducible_or_stoppable"):
++            return "expense cannot be stopped"
++        if series.category not in profile.expense_categories_user_is_willing_to_stop:
++            return f"user is not willing to stop category {series.category}"
++    elif kind == "reduce_to":
++        if series.flexibility not in ("reducible", "reducible_or_stoppable"):
++            return "expense cannot be reduced"
++        if series.category not in profile.expense_categories_user_is_willing_to_reduce:
++            return f"user is not willing to reduce category {series.category}"
++        if series.minimum_allowed_amount is None or not 0 <= series.minimum_allowed_amount < series.typical_amount:
++            return "expense has no valid reduction minimum"
++    else:
++        return f"unknown spending change {kind}"
++    return None
++
++
++def minimum_reduced_amount(series: RecurringSeries, profile: Profile, fx: FxConverter, on_date: date) -> Decimal:
++    # A displayed reduction must still meet the minimum after conversion to minor units.
++    return fx.convert(series.minimum_allowed_amount, series.currency, profile.home_currency,
++                      on_date).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
++
++
+ def _candidate_change_actions(
+     financials: UserFinancials, fx: FxConverter, as_of_date: date
+ ) -> List[Tuple[SpendingChange, Decimal]]:
+@@ -199,25 +227,17 @@
+     profile = financials.profile
+     actions: List[Tuple[SpendingChange, Decimal]] = []
+     for s in financials.regular_series:
+-        can_stop = (
+-            s.flexibility in ("stoppable", "reducible_or_stoppable")
+-            and s.category in profile.expense_categories_user_is_willing_to_stop
+-        )
+-        can_reduce = (
+-            s.flexibility in ("reducible", "reducible_or_stoppable")
+-            and s.category in profile.expense_categories_user_is_willing_to_reduce
+-            and s.minimum_allowed_amount is not None
+-            and s.minimum_allowed_amount < s.typical_amount
+-        )
++        can_stop = spending_change_ineligibility(profile, s, "stop") is None
++        can_reduce = spending_change_ineligibility(profile, s, "reduce_to") is None
++        if not (can_stop or can_reduce):
++            continue
+         home_amount = fx.convert(s.typical_amount, s.currency, profile.home_currency, as_of_date)
+         if can_stop:
+             actions.append((SpendingChange("stop", s.last_occurrence_event_id), home_amount))
+         if can_reduce:
+-            new_home = fx.convert(s.minimum_allowed_amount, s.currency, profile.home_currency, as_of_date)
+-            freed = home_amount - new_home
+-            actions.append(
+-                (SpendingChange("reduce_to", s.last_occurrence_event_id, new_home), freed)
+-            )
++            new_home = minimum_reduced_amount(s, profile, fx, as_of_date)
++            if new_home < home_amount:
++                actions.append((SpendingChange("reduce_to", s.last_occurrence_event_id, new_home), home_amount - new_home))
+     actions.sort(key=lambda pair: pair[1])
+     return actions
+ 
+@@ -265,6 +285,7 @@
+             timeline.starting_balance,
+             timeline.minimum_balance_to_keep,
+             modified_flows,
++            debits_before_credits=timeline.debits_before_credits,
+         )
+         return is_payment_schedule_safe(modified_timeline, payments_to_rescue)
+ 
+@@ -349,7 +370,8 @@
+                 )
+ 
+         # --- full_payment later (wait) --------------------------------------
+-        if base_earliest_full_date is not None and base_earliest_full_date > request.request_date:
++        if (base_earliest_full_date is not None and base_earliest_full_date > request.request_date
++                and is_payment_schedule_safe(timeline, [(base_earliest_full_date, request.requested_amount)])):
+             plans.append(
+                 Plan(
+                     method="wait",
+diff --git a/code/purchase_planner.py b/code/purchase_planner.py
+new file mode 100644
+--- /dev/null
++++ b/code/purchase_planner.py
+@@ -0,0 +1,62 @@
++"""Model selection over verified, read-only purchase timing options."""
++import json
++import os
++
++import llm_provider
++
++
++PROMPT = """Choose one listed option for a single full-payment purchase.
++The affordability forecast and dates are authoritative. You cannot edit them.
++Use the user's stated goal: earliest, maximize flexibility (prefer the deadline),
++or defer. Prefer an option that meets the deadline when available. If the only
++payment date misses the deadline, defer. If no payment option exists, defer.
++Return exactly one JSON object with a single key, choice, set to a listed ID.
++Do not add dates, amounts, advice, or text."""
++
++
++def choose_plan(goal, options, *, mode):
++    if mode == "offline":
++        # Used in local integration tests only. It makes no model claim.
++        ids = {option["id"] for option in options if option["by_deadline"]}
++        preference = {"earliest": ("earliest", "deadline"),
++                      "flexibility": ("deadline", "earliest"), "defer": ()}[goal]
++        selected = next((item for item in preference if item in ids), "defer")
++        return validate_choice({"choice": selected}, options, "offline")
++    if mode != "live":
++        raise ValueError("Unknown planner mode")
++    raw = request_choice(goal, options, provider=os.environ.get("PLANNER_PROVIDER", "anthropic"),
++                         model=os.environ.get("PLANNER_MODEL", llm_provider.DEFAULT_MODEL),
++                         origin=os.environ.get("PLANNER_LOCAL_URL", "http://127.0.0.1:8081"))
++    return validate_choice(decode_choice(raw), options, "llm")
++
++
++def request_choice(goal, options, *, provider, model, origin=None, timeout=7):
++    user_text = json.dumps({"goal": goal, "options": options}, separators=(",", ":"))
++    if provider == "anthropic":
++        return llm_provider.call_text(PROMPT, user_text, purpose="purchase_planning", model=model,
++                                      max_tokens=96, timeout=timeout)
++    if provider == "llama_cpp":
++        return llm_provider.call_llama_cpp(PROMPT, user_text, model=model, origin=origin,
++                                           max_tokens=96, timeout=timeout)
++    raise ValueError("PLANNER_PROVIDER must be anthropic or llama_cpp.")
++
++
++def decode_choice(raw):
++    def unique_object(pairs):
++        result = dict(pairs)
++        if len(result) != len(pairs):
++            raise ValueError("Duplicate planner field")
++        return result
++    return json.loads(raw, object_pairs_hook=unique_object)
++
++
++def validate_choice(reply, options, source):
++    if not isinstance(reply, dict) or set(reply) != {"choice"}:
++        raise ValueError("Invalid planner response")
++    choice = reply["choice"]
++    selected = next((option for option in options if option["id"] == choice), None)
++    if selected is None or not selected["by_deadline"]:
++        raise ValueError("Unverified planner option")
++    if source not in {"llm", "offline"}:
++        raise ValueError("Invalid planner source")
++    return {"choice": choice, "payment_date": selected["date"], "source": source}
+diff --git a/code/simulate.py b/code/simulate.py
+--- a/code/simulate.py
++++ b/code/simulate.py
+@@ -48,7 +48,7 @@
+     minimum_balance_to_keep: Decimal
+     # Sorted list of (date, cashflows on that date), date > request_date, date <= window_end
+     grouped_flows: List[Tuple[date, List[CashFlow]]]
+-    # Legacy CSV keeps daily netting. Structured callers opt into debit-first checks.
++    # Callers choose whether same-day credits can offset debits before settlement.
+     debits_before_credits: bool = False
+ 
+     def checkpoints(self) -> List[Tuple[date, Decimal]]:
+@@ -121,6 +121,8 @@
+     every remaining day of the forecast window. None if no such date exists
+     within the window."""
+     points = timeline.checkpoints()
++    if any(balance < timeline.minimum_balance_to_keep for _, balance in points):
++        return None
+     if timeline.debits_before_credits:
+         # A discretionary purchase can follow settled credits that day, but
+         # earlier obligations must remain safe before those credits arrive.
+@@ -165,9 +167,12 @@
+     (request_244): an installment schedule with a payment past window_end
+     was silently accepted because the date fell outside every checkpoint
+     this function iterates, so it was never actually evaluated."""
+-    if any(d > timeline.window_end for d, _ in payments):
++    if any(not timeline.request_date <= day <= timeline.window_end or amount <= 0
++           for day, amount in payments):
+         return False
+     points = timeline.checkpoints()
++    if points[-1][0] < timeline.window_end:
++        points.append((timeline.window_end, points[-1][1]))
+     by_date: Dict[date, Decimal] = {}
+     for d, amt in payments:
+         by_date[d] = by_date.get(d, Decimal(0)) + amt
+@@ -175,18 +180,19 @@
+     cumulative_payment = Decimal(0)
+     pay_dates_sorted = sorted(by_date.keys())
+     pi = 0
++    previous_balance = timeline.starting_balance
+     for index, (d, bal) in enumerate(points):
+         before_credit = (timeline.debits_before_credits and index + 1 < len(points)
+                          and points[index + 1][0] == d)
+-        while pi < len(pay_dates_sorted) and (pay_dates_sorted[pi] < d or
+-                (pay_dates_sorted[pi] == d and not before_credit)):
++        while pi < len(pay_dates_sorted) and pay_dates_sorted[pi] < d:
+             cumulative_payment += by_date[pay_dates_sorted[pi]]
++            pi += 1
++            if previous_balance - cumulative_payment < timeline.minimum_balance_to_keep:
++                return False
++        if pi < len(pay_dates_sorted) and pay_dates_sorted[pi] == d and not before_credit:
++            cumulative_payment += by_date[d]
+             pi += 1
+         if bal - cumulative_payment < timeline.minimum_balance_to_keep:
+             return False
+-    # Any payment dates beyond the last checkpoint (shouldn't happen if
+-    # caller kept payments within the window) still need folding in.
+-    while pi < len(pay_dates_sorted):
+-        cumulative_payment += by_date[pay_dates_sorted[pi]]
+-        pi += 1
+-    return True
++        previous_balance = bal
++    return pi == len(pay_dates_sorted)
+diff --git a/code/structured_adapter.py b/code/structured_adapter.py
+--- a/code/structured_adapter.py
++++ b/code/structured_adapter.py
+@@ -114,7 +114,7 @@
+     return result
+ 
+ 
+-def evaluate_snapshot(snapshot: object) -> dict:
++def evaluate_snapshot(snapshot: object, *, planner_mode="off") -> dict:
+     """Evaluate one snapshot without modifying the input or process Decimal state.
+ 
+     Outputs: completed, inputs_incomplete, invalid_input, unsupported_capability.
+@@ -125,7 +125,7 @@
+     try:
+         # A fresh context also isolates callers/threads using non-default precision.
+         with localcontext(Context(prec=64, rounding=ROUND_HALF_UP)):
+-            return _evaluate(snapshot, envelope)
++            return _evaluate(snapshot, envelope, planner_mode)
+     except InputIssue as issue:
+         return {**envelope, "outcome": issue.outcome, "decision": None, "error": {
+             "code": issue.outcome,
+@@ -135,7 +135,7 @@
+         }}
+ 
+ 
+-def _evaluate(snapshot, envelope):
++def _evaluate(snapshot, envelope, planner_mode):
+     root = _object(snapshot, "$", {"schema_version", "capability", "request_id", "snapshot_id",
+                                    "subject_ref", "assembled_at", "profile", "coverage", "events", "purchase"})
+     try:
+@@ -169,7 +169,7 @@
+         raise InputIssue("profile.balance_basis", "settled_cash_basis_must_be_confirmed")
+ 
+     purchase = _object(root.get("purchase"), "purchase", {"item_name", "request_date", "requested_amount",
+-                                                        "desired_completion_date"})
++                                                        "desired_completion_date", "planning_goal"})
+     item = _text(purchase.get("item_name"), "purchase.item_name")
+     request_date = _day(purchase.get("request_date"), "purchase.request_date")
+     if request_date > date.max - timedelta(days=90):
+@@ -181,6 +181,8 @@
+     deadline = _day(purchase.get("desired_completion_date"), "purchase.desired_completion_date")
+     if not request_date <= deadline <= horizon:
+         _invalid("purchase.desired_completion_date", "must_be_within_forecast")
++    goal = _enum(purchase.get("planning_goal", "earliest"), "purchase.planning_goal",
++                 {"earliest", "flexibility", "defer"})
+ 
+     coverage = _object(root.get("coverage"), "coverage", {"expected_debits_complete_through",
+         "confirmed_by_user", "recurrence_inference", "same_day_cash_flow_ordering"})
+@@ -283,8 +285,7 @@
+     result = calculate_decision(model_request, financials, flows, [], FxConverter([]),
+                                 debits_before_credits=debit_first)
+     timeline = build_timeline(request_date, balance, reserve, flows, debits_before_credits=debit_first)
+-    # Legacy wait candidates do not verify reserve before their payment date.
+-    # Enforce the documented whole-window rule only at the structured boundary.
++    # Independently verify the returned schedule at the service boundary.
+     if result.best and not is_payment_schedule_safe(timeline, result.best.payments):
+         result = replace(result, best=None, earliest_date_for_full_payment=None, explanation=generate_explanation(
+             model_request, model_profile, financials, None, result.amount_safe_to_pay))
+@@ -294,6 +295,18 @@
+         warn("baseline_reserve_breach")
+     if plan and not plan.completes_by_deadline:
+         warn("desired_completion_date_not_met")
++    planning = {}
++    if planner_mode != "off":
++        from purchase_planner import choose_plan
++        options = [{"id": "defer", "date": None, "by_deadline": True}]
++        earliest = result.earliest_date_for_full_payment
++        for choice, day in (("earliest", earliest), ("deadline", deadline)):
++            if goal != "defer" and day and is_payment_schedule_safe(timeline, [(day, amount)]):
++                options.append({"id": choice, "date": day.isoformat(), "by_deadline": day <= deadline})
++        try:
++            planning["planner"] = choose_plan(goal, options, mode=planner_mode)
++        except Exception:
++            warn("ai_plan_unavailable")
+     return {**envelope, "engine_version": ENGINE_VERSION, "outcome": "completed",
+             "forecast_end_date": horizon.isoformat(), "decision": {
+                 "currency": currency, "amount_safe_to_pay": _format(result.amount_safe_to_pay),
+@@ -306,7 +319,7 @@
+                 "spending_changes_needed": [], "completes_by_deadline": bool(plan and plan.completes_by_deadline),
+                 "decision_explanation": result.explanation,
+             }, "limitations": ["supplied_data_only", "no_recurrence_inference", "full_payment_only"],
+-            "warnings": warnings, "normalization": {
++            "warnings": warnings, **planning, "normalization": {
+                 "effective_opening_balance": _format(balance),
+                 "reserved_opening_debit_event_ids": reserved, "excluded_event_ids": excluded,
+             }}

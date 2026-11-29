@@ -6,6 +6,7 @@ export type Profile = {
   balanceAsOfDate: string | null; balanceBasis: string | null
   financialProfileConfirmed: boolean | null; expenseCoverageConfirmed: boolean | null
   expectedDebitsCompleteThrough: string | null
+  weeklyEssentialAllowance?: string | null
 }
 export type RecordItem = {
   id: number; kind: 'INCOME' | 'EXPENSE' | 'BILL'; label: string; amount: string
@@ -48,9 +49,20 @@ export function horizonDate(date: string): string {
   const result = parsed.toISOString().slice(0, 10)
   return /^\d{4}-/.test(result) ? result : ''
 }
+export function hasEssentialCoverage(profile: Profile | null, requestDate: string): boolean {
+  const horizon = horizonDate(requestDate)
+  return !!(profile?.expenseCoverageConfirmed && profile.weeklyEssentialAllowance != null
+    && horizon && profile.expectedDebitsCompleteThrough && profile.expectedDebitsCompleteThrough >= horizon)
+}
+export function coveragePayload(through: string, confirmed: boolean, allowance: string) {
+  if (confirmed && !allowance) throw new Error('Enter a weekly allowance, or explicitly enter 0 if all essentials are listed.')
+  return { expectedDebitsCompleteThrough: through, confirmedByUser: confirmed,
+    weeklyEssentialAllowance: allowance ? decimal(allowance) : null }
+}
 export function coverageState(profile: Profile | null, requestDate: string): string {
   if (!profile || profile.expenseCoverageConfirmed == null) return 'Unknown — expense coverage has not been confirmed.'
   if (!profile.expenseCoverageConfirmed) return 'Needs confirmation — financial edits invalidate earlier expense coverage.'
+  if (profile.weeklyEssentialAllowance == null) return 'Confirm a weekly allowance for groceries, transport and other unlisted essentials, or enter 0 if they are all listed.'
   const horizon = horizonDate(requestDate)
   if (!horizon || !profile.expectedDebitsCompleteThrough || profile.expectedDebitsCompleteThrough < horizon)
     return 'Needs reconfirmation — saved coverage does not cover this request’s full 90-day horizon.'
@@ -86,7 +98,7 @@ export function recordPayload(draft: RecordDraft) {
     confirmation: draft.confirmation, incomeKind: draft.kind === 'INCOME' ? draft.incomeKind || null : null,
     includedInOpeningBalance: draft.inclusion === 'true' }
 }
-export function snapshotPayload(form: { itemName: string; amount: string; requestDate: string; desiredCompletionDate: string; sameDayCashFlowOrdering: string }) {
+export function snapshotPayload(form: { itemName: string; amount: string; requestDate: string; desiredCompletionDate: string; sameDayCashFlowOrdering: string; planningGoal?: string }) {
   const horizon = horizonDate(form.requestDate)
   if (!horizon || !form.desiredCompletionDate || form.desiredCompletionDate < form.requestDate || form.desiredCompletionDate > horizon)
     throw new Error('Choose a completion deadline from the request date through 90 days afterward.')
@@ -98,6 +110,7 @@ const reasons: Record<string, string> = {
   must_match_request_date: 'Use the balance observation date as the request date, or save a new observed balance.',
   settled_cash_basis_must_be_confirmed: 'Confirm that this balance excludes unsettled debits in account settings.',
   does_not_cover_horizon: 'Confirm all essential and expected expenses through the request date plus 90 days.',
+  confirm_allowance_or_explicit_zero: 'Enter a weekly allowance for unlisted essentials, or explicitly enter 0 if all are listed.',
   confirm_for_current_balance_observation: 'Review opening-balance inclusion for this record against the latest saved balance.',
   cash_meaning_not_confirmed: 'Clarify whether this cash flow is confirmed or unconfirmed.',
   debit_obligation_must_be_confirmed: 'Review and confirm this outstanding expense obligation.',

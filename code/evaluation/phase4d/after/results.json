@@ -1,0 +1,1082 @@
+{
+  "public": {
+    "requests": 25,
+    "outcomes": {
+      "completed": 25
+    },
+    "amount_accuracy": {
+      "labeled": 25,
+      "comparable": 25,
+      "exact": {
+        "matches": 4,
+        "denominator": 25,
+        "rate_pct": 16.0
+      },
+      "overestimated": {
+        "matches": 17,
+        "denominator": 25,
+        "rate_pct": 68.0
+      },
+      "underestimated": {
+        "matches": 4,
+        "denominator": 25,
+        "rate_pct": 16.0
+      },
+      "normalization": {
+        "denominator": 25,
+        "nonpositive_price_excluded": 0,
+        "mean_absolute_error_pct": 7.432525,
+        "mean_signed_bias_pct": 4.249138,
+        "mean_overestimate_pct_of_price_among_overestimates": 8.589458,
+        "max_overestimate_pct_of_price": 53.971963,
+        "mean_underestimate_pct_of_price_among_underestimates": 9.948085,
+        "max_underestimate_pct_of_price": 28.554084
+      },
+      "by_currency": {
+        "EUR": {
+          "denominator": 8,
+          "mean_absolute_error": "156.786250",
+          "median_absolute_error": "60.000000",
+          "mean_signed_bias": "85.643750",
+          "overestimated": {
+            "matches": 6,
+            "denominator": 8,
+            "rate_pct": 75.0
+          },
+          "mean_overestimate": "161.620000",
+          "max_overestimate": "508.200000",
+          "underestimated": {
+            "matches": 1,
+            "denominator": 8,
+            "rate_pct": 12.5
+          },
+          "mean_underestimate": "284.570000",
+          "max_underestimate": "284.570000"
+        },
+        "IDR": {
+          "denominator": 5,
+          "mean_absolute_error": "788959.622000",
+          "median_absolute_error": "599355.000000",
+          "mean_signed_bias": "182393.538000",
+          "overestimated": {
+            "matches": 3,
+            "denominator": 5,
+            "rate_pct": 60.0
+          },
+          "mean_overestimate": "809460.966667",
+          "max_overestimate": "1655835.240000",
+          "underestimated": {
+            "matches": 2,
+            "denominator": 5,
+            "rate_pct": 40.0
+          },
+          "mean_underestimate": "758207.605000",
+          "max_underestimate": "1008192.180000"
+        },
+        "INR": {
+          "denominator": 7,
+          "mean_absolute_error": "7245.660000",
+          "median_absolute_error": "6005.410000",
+          "mean_signed_bias": "7245.660000",
+          "overestimated": {
+            "matches": 6,
+            "denominator": 7,
+            "rate_pct": 85.714286
+          },
+          "mean_overestimate": "8453.270000",
+          "max_overestimate": "18098.910000",
+          "underestimated": {
+            "matches": 0,
+            "denominator": 7,
+            "rate_pct": 0.0
+          },
+          "mean_underestimate": null,
+          "max_underestimate": null
+        },
+        "USD": {
+          "denominator": 1,
+          "mean_absolute_error": "31.050000",
+          "median_absolute_error": "31.050000",
+          "mean_signed_bias": "31.050000",
+          "overestimated": {
+            "matches": 1,
+            "denominator": 1,
+            "rate_pct": 100.0
+          },
+          "mean_overestimate": "31.050000",
+          "max_overestimate": "31.050000",
+          "underestimated": {
+            "matches": 0,
+            "denominator": 1,
+            "rate_pct": 0.0
+          },
+          "mean_underestimate": null,
+          "max_underestimate": null
+        },
+        "ZAR": {
+          "denominator": 4,
+          "mean_absolute_error": "1240.242500",
+          "median_absolute_error": "958.655000",
+          "mean_signed_bias": "281.587500",
+          "overestimated": {
+            "matches": 1,
+            "denominator": 4,
+            "rate_pct": 25.0
+          },
+          "mean_overestimate": "3043.660000",
+          "max_overestimate": "3043.660000",
+          "underestimated": {
+            "matches": 1,
+            "denominator": 4,
+            "rate_pct": 25.0
+          },
+          "mean_underestimate": "1917.310000",
+          "max_underestimate": "1917.310000"
+        }
+      }
+    },
+    "recommendation_accuracy": {
+      "fields": {
+        "amount_safe_to_pay": {
+          "matches": 4,
+          "denominator": 25,
+          "rate_pct": 16.0
+        },
+        "affordability_status": {
+          "matches": 20,
+          "denominator": 25,
+          "rate_pct": 80.0
+        },
+        "recommended_payment_method": {
+          "matches": 22,
+          "denominator": 25,
+          "rate_pct": 88.0
+        },
+        "payment_plan": {
+          "matches": 21,
+          "denominator": 25,
+          "rate_pct": 84.0
+        },
+        "earliest_date_for_full_payment": {
+          "matches": 15,
+          "denominator": 25,
+          "rate_pct": 60.0
+        },
+        "spending_changes_needed": {
+          "matches": 22,
+          "denominator": 25,
+          "rate_pct": 88.0
+        }
+      },
+      "all_six": {
+        "matches": 4,
+        "denominator": 25,
+        "rate_pct": 16.0
+      },
+      "earliest_dates": {
+        "categories": {
+          "exact_date": 8,
+          "both_absent": 7,
+          "different_date": 9,
+          "missing_date": 1
+        },
+        "paired_dates": 17,
+        "mean_absolute_days": 16.352941,
+        "mean_signed_days": -12.705882
+      }
+    },
+    "compliance": {
+      "production": {
+        "decisions_checked": 25,
+        "safe_amount_matches_replay": 25,
+        "overstates_capacity": 0,
+        "schedules_checked": 17,
+        "reserve_schedules_checked": 17,
+        "reserve_violations": 0,
+        "reserve_safe": {
+          "matches": 17,
+          "denominator": 17,
+          "rate_pct": 100.0
+        },
+        "deadline_violations": 0,
+        "eligibility_violations": 0,
+        "usable_schedules": 17,
+        "eligibility_reasons": {}
+      },
+      "independent": {
+        "decisions_checked": 0,
+        "safe_amount_matches_replay": 0,
+        "overstates_capacity": 0,
+        "schedules_checked": 0,
+        "reserve_schedules_checked": 0,
+        "reserve_violations": 0,
+        "reserve_safe": {
+          "matches": 0,
+          "denominator": 0,
+          "rate_pct": null
+        },
+        "deadline_violations": 0,
+        "eligibility_violations": 0,
+        "usable_schedules": 0,
+        "eligibility_reasons": {}
+      }
+    },
+    "system": {
+      "missing_information_detected": {
+        "matches": 0,
+        "denominator": 0,
+        "rate_pct": null
+      },
+      "confident_despite_missing": {
+        "matches": 0,
+        "denominator": 0,
+        "rate_pct": null
+      },
+      "invalid_output": {
+        "matches": 0,
+        "denominator": 25,
+        "rate_pct": 0.0
+      },
+      "expected_outcome": {
+        "matches": 25,
+        "denominator": 25,
+        "rate_pct": 100.0
+      },
+      "non_recommended_completed": 8,
+      "zero_amount_on_valid_completion": 1,
+      "latency": {
+        "observations": 25,
+        "median_ms": 3.5612,
+        "p95_ms": 9.3541
+      }
+    },
+    "public_legacy_comparator": {
+      "fields": {
+        "amount_safe_to_pay": {
+          "matches": 4,
+          "denominator": 25,
+          "rate_pct": 16.0
+        },
+        "affordability_status": {
+          "matches": 20,
+          "denominator": 25,
+          "rate_pct": 80.0
+        },
+        "recommended_payment_method": {
+          "matches": 22,
+          "denominator": 25,
+          "rate_pct": 88.0
+        },
+        "payment_plan": {
+          "matches": 19,
+          "denominator": 25,
+          "rate_pct": 76.0
+        },
+        "earliest_date_for_full_payment": {
+          "matches": 15,
+          "denominator": 25,
+          "rate_pct": 60.0
+        },
+        "spending_changes_needed": {
+          "matches": 22,
+          "denominator": 25,
+          "rate_pct": 88.0
+        }
+      },
+      "all_six": {
+        "matches": 4,
+        "denominator": 25,
+        "rate_pct": 16.0
+      }
+    },
+    "reproduction": {
+      "output_header": [
+        "request_id",
+        "amount_safe_to_pay",
+        "affordability_status",
+        "recommended_payment_method",
+        "payment_plan",
+        "earliest_date_for_full_payment",
+        "spending_changes_needed",
+        "decision_explanation"
+      ],
+      "distinct_ids": 25,
+      "same_as_saved_csv": false,
+      "generation_wall_ms": 1249.2496,
+      "independent_cash_flows_available": false
+    }
+  },
+  "bulk": {
+    "requests": 250,
+    "outcomes": {
+      "completed": 250
+    },
+    "amount_accuracy": {
+      "labeled": 0,
+      "comparable": 0,
+      "exact": {
+        "matches": 0,
+        "denominator": 0,
+        "rate_pct": null
+      },
+      "overestimated": {
+        "matches": 0,
+        "denominator": 0,
+        "rate_pct": null
+      },
+      "underestimated": {
+        "matches": 0,
+        "denominator": 0,
+        "rate_pct": null
+      },
+      "normalization": {
+        "denominator": 0,
+        "nonpositive_price_excluded": 0,
+        "mean_absolute_error_pct": null,
+        "mean_signed_bias_pct": null,
+        "mean_overestimate_pct_of_price_among_overestimates": null,
+        "max_overestimate_pct_of_price": null,
+        "mean_underestimate_pct_of_price_among_underestimates": null,
+        "max_underestimate_pct_of_price": null
+      },
+      "by_currency": {}
+    },
+    "recommendation_accuracy": {
+      "fields": {
+        "amount_safe_to_pay": {
+          "matches": 0,
+          "denominator": 0,
+          "rate_pct": null
+        },
+        "affordability_status": {
+          "matches": 0,
+          "denominator": 0,
+          "rate_pct": null
+        },
+        "recommended_payment_method": {
+          "matches": 0,
+          "denominator": 0,
+          "rate_pct": null
+        },
+        "payment_plan": {
+          "matches": 0,
+          "denominator": 0,
+          "rate_pct": null
+        },
+        "earliest_date_for_full_payment": {
+          "matches": 0,
+          "denominator": 0,
+          "rate_pct": null
+        },
+        "spending_changes_needed": {
+          "matches": 0,
+          "denominator": 0,
+          "rate_pct": null
+        }
+      },
+      "all_six": {
+        "matches": 0,
+        "denominator": 0,
+        "rate_pct": null
+      },
+      "earliest_dates": {
+        "categories": {},
+        "paired_dates": 0,
+        "mean_absolute_days": null,
+        "mean_signed_days": null
+      }
+    },
+    "compliance": {
+      "production": {
+        "decisions_checked": 250,
+        "safe_amount_matches_replay": 250,
+        "overstates_capacity": 0,
+        "schedules_checked": 187,
+        "reserve_schedules_checked": 187,
+        "reserve_violations": 0,
+        "reserve_safe": {
+          "matches": 187,
+          "denominator": 187,
+          "rate_pct": 100.0
+        },
+        "deadline_violations": 0,
+        "eligibility_violations": 0,
+        "usable_schedules": 187,
+        "eligibility_reasons": {}
+      },
+      "independent": {
+        "decisions_checked": 0,
+        "safe_amount_matches_replay": 0,
+        "overstates_capacity": 0,
+        "schedules_checked": 0,
+        "reserve_schedules_checked": 0,
+        "reserve_violations": 0,
+        "reserve_safe": {
+          "matches": 0,
+          "denominator": 0,
+          "rate_pct": null
+        },
+        "deadline_violations": 0,
+        "eligibility_violations": 0,
+        "usable_schedules": 0,
+        "eligibility_reasons": {}
+      }
+    },
+    "system": {
+      "missing_information_detected": {
+        "matches": 0,
+        "denominator": 0,
+        "rate_pct": null
+      },
+      "confident_despite_missing": {
+        "matches": 0,
+        "denominator": 0,
+        "rate_pct": null
+      },
+      "invalid_output": {
+        "matches": 0,
+        "denominator": 250,
+        "rate_pct": 0.0
+      },
+      "expected_outcome": {
+        "matches": 0,
+        "denominator": 0,
+        "rate_pct": null
+      },
+      "non_recommended_completed": 63,
+      "zero_amount_on_valid_completion": 5,
+      "latency": {
+        "observations": 250,
+        "median_ms": 4.58285,
+        "p95_ms": 11.7171
+      }
+    },
+    "reproduction": {
+      "output_header": [
+        "request_id",
+        "amount_safe_to_pay",
+        "affordability_status",
+        "recommended_payment_method",
+        "payment_plan",
+        "earliest_date_for_full_payment",
+        "spending_changes_needed",
+        "decision_explanation"
+      ],
+      "distinct_ids": 250,
+      "same_as_saved_csv": false,
+      "generation_wall_ms": 2469.8833,
+      "independent_cash_flows_available": false
+    }
+  },
+  "development": {
+    "requests": 80,
+    "outcomes": {
+      "completed": 76,
+      "inputs_incomplete": 4
+    },
+    "amount_accuracy": {
+      "labeled": 76,
+      "comparable": 76,
+      "exact": {
+        "matches": 64,
+        "denominator": 76,
+        "rate_pct": 84.210526
+      },
+      "overestimated": {
+        "matches": 8,
+        "denominator": 76,
+        "rate_pct": 10.526316
+      },
+      "underestimated": {
+        "matches": 4,
+        "denominator": 76,
+        "rate_pct": 5.263158
+      },
+      "normalization": {
+        "denominator": 76,
+        "nonpositive_price_excluded": 0,
+        "mean_absolute_error_pct": 5.147347,
+        "mean_signed_bias_pct": -0.793702,
+        "mean_overestimate_pct_of_price_among_overestimates": 20.679811,
+        "max_overestimate_pct_of_price": 33.123404,
+        "mean_underestimate_pct_of_price_among_underestimates": 56.439964,
+        "max_underestimate_pct_of_price": 61.038961
+      },
+      "by_currency": {
+        "EUR": {
+          "denominator": 4,
+          "mean_absolute_error": "0.000000",
+          "median_absolute_error": "0.000000",
+          "mean_signed_bias": "0.000000",
+          "overestimated": {
+            "matches": 0,
+            "denominator": 4,
+            "rate_pct": 0.0
+          },
+          "mean_overestimate": null,
+          "max_overestimate": null,
+          "underestimated": {
+            "matches": 0,
+            "denominator": 4,
+            "rate_pct": 0.0
+          },
+          "mean_underestimate": null,
+          "max_underestimate": null
+        },
+        "INR": {
+          "denominator": 68,
+          "mean_absolute_error": "845.705882",
+          "median_absolute_error": "0.000000",
+          "mean_signed_bias": "131.000000",
+          "overestimated": {
+            "matches": 8,
+            "denominator": 68,
+            "rate_pct": 11.764706
+          },
+          "mean_overestimate": "4151.000000",
+          "max_overestimate": "7784.000000",
+          "underestimated": {
+            "matches": 4,
+            "denominator": 68,
+            "rate_pct": 5.882353
+          },
+          "mean_underestimate": "6075.000000",
+          "max_underestimate": "7050.000000"
+        },
+        "USD": {
+          "denominator": 4,
+          "mean_absolute_error": "0.000000",
+          "median_absolute_error": "0.000000",
+          "mean_signed_bias": "0.000000",
+          "overestimated": {
+            "matches": 0,
+            "denominator": 4,
+            "rate_pct": 0.0
+          },
+          "mean_overestimate": null,
+          "max_overestimate": null,
+          "underestimated": {
+            "matches": 0,
+            "denominator": 4,
+            "rate_pct": 0.0
+          },
+          "mean_underestimate": null,
+          "max_underestimate": null
+        }
+      }
+    },
+    "recommendation_accuracy": {
+      "fields": {
+        "amount_safe_to_pay": {
+          "matches": 64,
+          "denominator": 76,
+          "rate_pct": 84.210526
+        },
+        "affordability_status": {
+          "matches": 67,
+          "denominator": 76,
+          "rate_pct": 88.157895
+        },
+        "recommended_payment_method": {
+          "matches": 67,
+          "denominator": 76,
+          "rate_pct": 88.157895
+        },
+        "payment_plan": {
+          "matches": 67,
+          "denominator": 76,
+          "rate_pct": 88.157895
+        },
+        "earliest_date_for_full_payment": {
+          "matches": 67,
+          "denominator": 76,
+          "rate_pct": 88.157895
+        },
+        "spending_changes_needed": {
+          "matches": 76,
+          "denominator": 76,
+          "rate_pct": 100.0
+        }
+      },
+      "all_six": {
+        "matches": 63,
+        "denominator": 76,
+        "rate_pct": 82.894737
+      },
+      "earliest_dates": {
+        "categories": {
+          "exact_date": 32,
+          "unexpected_date": 4,
+          "missing_date": 1,
+          "both_absent": 35,
+          "different_date": 4
+        },
+        "paired_dates": 36,
+        "mean_absolute_days": 0.555556,
+        "mean_signed_days": 0.555556
+      }
+    },
+    "compliance": {
+      "production": {
+        "decisions_checked": 76,
+        "safe_amount_matches_replay": 76,
+        "overstates_capacity": 0,
+        "schedules_checked": 37,
+        "reserve_schedules_checked": 37,
+        "reserve_violations": 0,
+        "reserve_safe": {
+          "matches": 37,
+          "denominator": 37,
+          "rate_pct": 100.0
+        },
+        "deadline_violations": 0,
+        "eligibility_violations": 0,
+        "usable_schedules": 37,
+        "eligibility_reasons": {}
+      },
+      "independent": {
+        "decisions_checked": 76,
+        "safe_amount_matches_replay": 64,
+        "overstates_capacity": 8,
+        "schedules_checked": 37,
+        "reserve_schedules_checked": 37,
+        "reserve_violations": 4,
+        "reserve_safe": {
+          "matches": 33,
+          "denominator": 37,
+          "rate_pct": 89.189189
+        },
+        "deadline_violations": 0,
+        "eligibility_violations": 0,
+        "usable_schedules": 33,
+        "eligibility_reasons": {}
+      }
+    },
+    "system": {
+      "missing_information_detected": {
+        "matches": 4,
+        "denominator": 4,
+        "rate_pct": 100.0
+      },
+      "confident_despite_missing": {
+        "matches": 0,
+        "denominator": 4,
+        "rate_pct": 0.0
+      },
+      "invalid_output": {
+        "matches": 0,
+        "denominator": 80,
+        "rate_pct": 0.0
+      },
+      "expected_outcome": {
+        "matches": 80,
+        "denominator": 80,
+        "rate_pct": 100.0
+      },
+      "non_recommended_completed": 39,
+      "zero_amount_on_valid_completion": 6,
+      "latency": {
+        "observations": 80,
+        "median_ms": 0.73505,
+        "p95_ms": 2.2766
+      }
+    },
+    "subsets": {
+      "contractual": {
+        "requests": 72,
+        "outcomes": {
+          "completed": 68,
+          "inputs_incomplete": 4
+        },
+        "amount_accuracy": {
+          "labeled": 68,
+          "comparable": 68,
+          "exact": {
+            "matches": 60,
+            "denominator": 68,
+            "rate_pct": 88.235294
+          },
+          "overestimated": {
+            "matches": 4,
+            "denominator": 68,
+            "rate_pct": 5.882353
+          },
+          "underestimated": {
+            "matches": 4,
+            "denominator": 68,
+            "rate_pct": 5.882353
+          },
+          "normalization": {
+            "denominator": 68,
+            "nonpositive_price_excluded": 0,
+            "mean_absolute_error_pct": 3.81384,
+            "mean_signed_bias_pct": -2.826156,
+            "mean_overestimate_pct_of_price_among_overestimates": 8.395316,
+            "max_overestimate_pct_of_price": 8.639053,
+            "mean_underestimate_pct_of_price_among_underestimates": 56.439964,
+            "max_underestimate_pct_of_price": 61.038961
+          },
+          "by_currency": {
+            "EUR": {
+              "denominator": 4,
+              "mean_absolute_error": "0.000000",
+              "median_absolute_error": "0.000000",
+              "mean_signed_bias": "0.000000",
+              "overestimated": {
+                "matches": 0,
+                "denominator": 4,
+                "rate_pct": 0.0
+              },
+              "mean_overestimate": null,
+              "max_overestimate": null,
+              "underestimated": {
+                "matches": 0,
+                "denominator": 4,
+                "rate_pct": 0.0
+              },
+              "mean_underestimate": null,
+              "max_underestimate": null
+            },
+            "INR": {
+              "denominator": 60,
+              "mean_absolute_error": "491.333333",
+              "median_absolute_error": "0.000000",
+              "mean_signed_bias": "-318.666667",
+              "overestimated": {
+                "matches": 4,
+                "denominator": 60,
+                "rate_pct": 6.666667
+              },
+              "mean_overestimate": "1295.000000",
+              "max_overestimate": "1460.000000",
+              "underestimated": {
+                "matches": 4,
+                "denominator": 60,
+                "rate_pct": 6.666667
+              },
+              "mean_underestimate": "6075.000000",
+              "max_underestimate": "7050.000000"
+            },
+            "USD": {
+              "denominator": 4,
+              "mean_absolute_error": "0.000000",
+              "median_absolute_error": "0.000000",
+              "mean_signed_bias": "0.000000",
+              "overestimated": {
+                "matches": 0,
+                "denominator": 4,
+                "rate_pct": 0.0
+              },
+              "mean_overestimate": null,
+              "max_overestimate": null,
+              "underestimated": {
+                "matches": 0,
+                "denominator": 4,
+                "rate_pct": 0.0
+              },
+              "mean_underestimate": null,
+              "max_underestimate": null
+            }
+          }
+        },
+        "recommendation_accuracy": {
+          "fields": {
+            "amount_safe_to_pay": {
+              "matches": 60,
+              "denominator": 68,
+              "rate_pct": 88.235294
+            },
+            "affordability_status": {
+              "matches": 64,
+              "denominator": 68,
+              "rate_pct": 94.117647
+            },
+            "recommended_payment_method": {
+              "matches": 64,
+              "denominator": 68,
+              "rate_pct": 94.117647
+            },
+            "payment_plan": {
+              "matches": 64,
+              "denominator": 68,
+              "rate_pct": 94.117647
+            },
+            "earliest_date_for_full_payment": {
+              "matches": 64,
+              "denominator": 68,
+              "rate_pct": 94.117647
+            },
+            "spending_changes_needed": {
+              "matches": 68,
+              "denominator": 68,
+              "rate_pct": 100.0
+            }
+          },
+          "all_six": {
+            "matches": 60,
+            "denominator": 68,
+            "rate_pct": 88.235294
+          },
+          "earliest_dates": {
+            "categories": {
+              "exact_date": 32,
+              "both_absent": 32,
+              "different_date": 4
+            },
+            "paired_dates": 36,
+            "mean_absolute_days": 0.555556,
+            "mean_signed_days": 0.555556
+          }
+        },
+        "compliance": {
+          "production": {
+            "decisions_checked": 68,
+            "safe_amount_matches_replay": 68,
+            "overstates_capacity": 0,
+            "schedules_checked": 33,
+            "reserve_schedules_checked": 33,
+            "reserve_violations": 0,
+            "reserve_safe": {
+              "matches": 33,
+              "denominator": 33,
+              "rate_pct": 100.0
+            },
+            "deadline_violations": 0,
+            "eligibility_violations": 0,
+            "usable_schedules": 33,
+            "eligibility_reasons": {}
+          },
+          "independent": {
+            "decisions_checked": 68,
+            "safe_amount_matches_replay": 60,
+            "overstates_capacity": 4,
+            "schedules_checked": 33,
+            "reserve_schedules_checked": 33,
+            "reserve_violations": 0,
+            "reserve_safe": {
+              "matches": 33,
+              "denominator": 33,
+              "rate_pct": 100.0
+            },
+            "deadline_violations": 0,
+            "eligibility_violations": 0,
+            "usable_schedules": 33,
+            "eligibility_reasons": {}
+          }
+        },
+        "system": {
+          "missing_information_detected": {
+            "matches": 4,
+            "denominator": 4,
+            "rate_pct": 100.0
+          },
+          "confident_despite_missing": {
+            "matches": 0,
+            "denominator": 4,
+            "rate_pct": 0.0
+          },
+          "invalid_output": {
+            "matches": 0,
+            "denominator": 72,
+            "rate_pct": 0.0
+          },
+          "expected_outcome": {
+            "matches": 72,
+            "denominator": 72,
+            "rate_pct": 100.0
+          },
+          "non_recommended_completed": 35,
+          "zero_amount_on_valid_completion": 6,
+          "latency": {
+            "observations": 72,
+            "median_ms": 0.73505,
+            "p95_ms": 2.2604
+          }
+        }
+      },
+      "realized_forecast": {
+        "requests": 8,
+        "outcomes": {
+          "completed": 8
+        },
+        "amount_accuracy": {
+          "labeled": 8,
+          "comparable": 8,
+          "exact": {
+            "matches": 4,
+            "denominator": 8,
+            "rate_pct": 50.0
+          },
+          "overestimated": {
+            "matches": 4,
+            "denominator": 8,
+            "rate_pct": 50.0
+          },
+          "underestimated": {
+            "matches": 0,
+            "denominator": 8,
+            "rate_pct": 0.0
+          },
+          "normalization": {
+            "denominator": 8,
+            "nonpositive_price_excluded": 0,
+            "mean_absolute_error_pct": 16.482153,
+            "mean_signed_bias_pct": 16.482153,
+            "mean_overestimate_pct_of_price_among_overestimates": 32.964306,
+            "max_overestimate_pct_of_price": 33.123404,
+            "mean_underestimate_pct_of_price_among_underestimates": null,
+            "max_underestimate_pct_of_price": null
+          },
+          "by_currency": {
+            "INR": {
+              "denominator": 8,
+              "mean_absolute_error": "3503.500000",
+              "median_absolute_error": "3115.000000",
+              "mean_signed_bias": "3503.500000",
+              "overestimated": {
+                "matches": 4,
+                "denominator": 8,
+                "rate_pct": 50.0
+              },
+              "mean_overestimate": "7007.000000",
+              "max_overestimate": "7784.000000",
+              "underestimated": {
+                "matches": 0,
+                "denominator": 8,
+                "rate_pct": 0.0
+              },
+              "mean_underestimate": null,
+              "max_underestimate": null
+            }
+          }
+        },
+        "recommendation_accuracy": {
+          "fields": {
+            "amount_safe_to_pay": {
+              "matches": 4,
+              "denominator": 8,
+              "rate_pct": 50.0
+            },
+            "affordability_status": {
+              "matches": 3,
+              "denominator": 8,
+              "rate_pct": 37.5
+            },
+            "recommended_payment_method": {
+              "matches": 3,
+              "denominator": 8,
+              "rate_pct": 37.5
+            },
+            "payment_plan": {
+              "matches": 3,
+              "denominator": 8,
+              "rate_pct": 37.5
+            },
+            "earliest_date_for_full_payment": {
+              "matches": 3,
+              "denominator": 8,
+              "rate_pct": 37.5
+            },
+            "spending_changes_needed": {
+              "matches": 8,
+              "denominator": 8,
+              "rate_pct": 100.0
+            }
+          },
+          "all_six": {
+            "matches": 3,
+            "denominator": 8,
+            "rate_pct": 37.5
+          },
+          "earliest_dates": {
+            "categories": {
+              "unexpected_date": 4,
+              "missing_date": 1,
+              "both_absent": 3
+            },
+            "paired_dates": 0,
+            "mean_absolute_days": null,
+            "mean_signed_days": null
+          }
+        },
+        "compliance": {
+          "production": {
+            "decisions_checked": 8,
+            "safe_amount_matches_replay": 8,
+            "overstates_capacity": 0,
+            "schedules_checked": 4,
+            "reserve_schedules_checked": 4,
+            "reserve_violations": 0,
+            "reserve_safe": {
+              "matches": 4,
+              "denominator": 4,
+              "rate_pct": 100.0
+            },
+            "deadline_violations": 0,
+            "eligibility_violations": 0,
+            "usable_schedules": 4,
+            "eligibility_reasons": {}
+          },
+          "independent": {
+            "decisions_checked": 8,
+            "safe_amount_matches_replay": 4,
+            "overstates_capacity": 4,
+            "schedules_checked": 4,
+            "reserve_schedules_checked": 4,
+            "reserve_violations": 4,
+            "reserve_safe": {
+              "matches": 0,
+              "denominator": 4,
+              "rate_pct": 0.0
+            },
+            "deadline_violations": 0,
+            "eligibility_violations": 0,
+            "usable_schedules": 0,
+            "eligibility_reasons": {}
+          }
+        },
+        "system": {
+          "missing_information_detected": {
+            "matches": 0,
+            "denominator": 0,
+            "rate_pct": null
+          },
+          "confident_despite_missing": {
+            "matches": 0,
+            "denominator": 0,
+            "rate_pct": null
+          },
+          "invalid_output": {
+            "matches": 0,
+            "denominator": 8,
+            "rate_pct": 0.0
+          },
+          "expected_outcome": {
+            "matches": 8,
+            "denominator": 8,
+            "rate_pct": 100.0
+          },
+          "non_recommended_completed": 4,
+          "zero_amount_on_valid_completion": 0,
+          "latency": {
+            "observations": 8,
+            "median_ms": 1.08325,
+            "p95_ms": 2.5471
+          }
+        }
+      }
+    },
+    "composition": {
+      "families": 20,
+      "entry_points": {
+        "csv": 76,
+        "structured": 4
+      },
+      "case_kinds": {
+        "contractual": 72,
+        "realized_forecast": 8
+      },
+      "suite_wall_ms": 2846.4774
+    }
+  }
+}

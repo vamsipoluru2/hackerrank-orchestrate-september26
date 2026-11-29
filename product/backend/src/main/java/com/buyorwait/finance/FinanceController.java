@@ -81,22 +81,7 @@ public class FinanceController {
     @PostMapping("/decisions/check")
     @Transactional
     Map<String, Object> checkPurchase(Authentication auth, @Valid @RequestBody PurchaseRequest body) {
-        AppUser owner = user(auth);
-        BigDecimal commitments = records.findByOwnerIdAndStatusAndDueDateGreaterThanEqual(
-                        owner.getId(), RecordStatus.UPCOMING, LocalDate.now()).stream()
-                .filter(record -> record.getKind() != RecordKind.INCOME)
-                .map(FinancialRecord::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal safe = owner.getCurrentBalance().subtract(owner.getMinimumReserve()).subtract(commitments).max(BigDecimal.ZERO);
-        boolean affordable = safe.compareTo(body.amount()) >= 0;
-        String status = affordable ? "AFFORDABLE_NOW" : "NOT_AFFORDABLE";
-        String recommendation = affordable ? "PAY_NOW" : "WAIT";
-        String explanation = affordable
-                ? "After the recorded reserve and upcoming bills, " + money(safe, owner) + " is available for this purchase."
-                : "Only " + money(safe, owner) + " is safe now after the reserve and recorded upcoming bills. Recheck after your next confirmed income.";
-        PurchaseDecision decision = decisions.save(new PurchaseDecision(owner, body.itemName().trim(), body.amount(), safe,
-                status, recommendation, explanation));
-        return decisionView(decision, owner);
+        throw new ResponseStatusException(HttpStatus.GONE, "Use the verified purchase forecast.");
     }
 
     @GetMapping("/decisions")
@@ -129,10 +114,6 @@ public class FinanceController {
                 "safeToPayNow", decision.getSafeToPayNow(), "status", decision.getStatus(),
                 "recommendation", decision.getRecommendation(), "explanation", decision.getExplanation(),
                 "createdAt", decision.getCreatedAt(), "currency", owner.getHomeCurrency());
-    }
-
-    private String money(BigDecimal amount, AppUser owner) {
-        return owner.getHomeCurrency() + " " + amount.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
     }
 
     record ProfileRequest(

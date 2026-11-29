@@ -1,5 +1,6 @@
 """Check existing sample fixtures and CLI flags without touching submission files."""
 import contextlib
+import csv
 import io
 import runpy
 import shutil
@@ -16,10 +17,11 @@ import message_extraction
 import vision_extraction
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURE = ROOT / "code/evaluation/sample_output.csv"
+HISTORICAL_FIXTURE = ROOT / "code/evaluation/sample_output.csv"
+FIXTURE = ROOT / "code/evaluation/phase4d/after/public_predictions.csv"
 
 
-@unittest.skipUnless(FIXTURE.exists() and (ROOT / "dataset/sample_requests.csv").exists(),
+@unittest.skipUnless(FIXTURE.exists() and HISTORICAL_FIXTURE.exists() and (ROOT / "dataset/sample_requests.csv").exists(),
                      "Repository sample fixtures are required for CSV parity checks")
 class CsvCompatibilityTests(unittest.TestCase):
     def setUp(self):
@@ -39,8 +41,16 @@ class CsvCompatibilityTests(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     def assert_fixture(self, output):
-        # Existing fixture uses CRLF; the CLI intentionally writes LF on every OS.
+        # The Phase 4D snapshot includes coverage language. Preserve the
+        # historical contract on every amount, date and payment field.
         self.assertEqual(output.read_bytes(), FIXTURE.read_bytes().replace(b"\r\n", b"\n"))
+        before = list(csv.DictReader(HISTORICAL_FIXTURE.read_text(encoding="utf-8").splitlines()))
+        actual = list(csv.DictReader(output.read_text(encoding="utf-8").splitlines()))
+        self.assertEqual(len(actual), len(before))
+        for old, new in zip(before, actual):
+            old.pop("decision_explanation")
+            new.pop("decision_explanation")
+            self.assertEqual(old, new)
         for model in self.model_mocks:
             model.assert_not_called()
 

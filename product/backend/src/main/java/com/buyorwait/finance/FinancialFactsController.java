@@ -50,7 +50,8 @@ public class FinancialFactsController {
     public record Preview(String outcome, JsonNode snapshot, String inputFingerprint, List<FieldIssue> missingInputs) {}
     public record ProfileView(String homeCurrency, Money currentBalance, Money minimumReserve, LocalDate balanceAsOfDate,
                               String balanceBasis, Boolean financialProfileConfirmed,
-                              Boolean expenseCoverageConfirmed, LocalDate expectedDebitsCompleteThrough) {}
+                              Boolean expenseCoverageConfirmed, LocalDate expectedDebitsCompleteThrough,
+                              Money weeklyEssentialAllowance) {}
     public record RecordView(Long id, RecordKind kind, String label, Money amount, LocalDate dueDate,
             RecordStatus status, LocalDate settlementDate, String currency, FinancialFactTypes.CashState cashState,
             FinancialFactTypes.Confirmation confirmation, FinancialFactTypes.IncomeKind incomeKind,
@@ -58,7 +59,8 @@ public class FinancialFactsController {
     private static ProfileView view(AppUser owner) {
         return new ProfileView(owner.getHomeCurrency(), new Money(owner.getCurrentBalance()), new Money(owner.getMinimumReserve()),
                 owner.getBalanceAsOfDate(), owner.getBalanceBasis(), owner.getFinancialProfileConfirmed(),
-                owner.getExpenseCoverageConfirmed(), owner.getExpectedDebitsCompleteThrough());
+                owner.getExpenseCoverageConfirmed(), owner.getExpectedDebitsCompleteThrough(),
+                owner.getWeeklyEssentialAllowance() == null ? null : new Money(owner.getWeeklyEssentialAllowance()));
     }
     private static RecordView view(FinancialRecord row, AppUser owner) {
         return new RecordView(row.getId(), row.getKind(), row.getLabel(), new Money(row.getAmount()), row.getDueDate(),

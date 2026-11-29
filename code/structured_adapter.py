@@ -114,7 +114,7 @@ def _envelope(snapshot):
     return result
 
 
-def evaluate_snapshot(snapshot: object) -> dict:
+def evaluate_snapshot(snapshot: object, *, planner_mode="off") -> dict:
     """Evaluate one snapshot without modifying the input or process Decimal state.
 
     Outputs: completed, inputs_incomplete, invalid_input, unsupported_capability.
@@ -125,7 +125,7 @@ def evaluate_snapshot(snapshot: object) -> dict:
     try:
         # A fresh context also isolates callers/threads using non-default precision.
         with localcontext(Context(prec=64, rounding=ROUND_HALF_UP)):
-            return _evaluate(snapshot, envelope)
+            return _evaluate(snapshot, envelope, planner_mode)
     except InputIssue as issue:
         return {**envelope, "outcome": issue.outcome, "decision": None, "error": {
             "code": issue.outcome,
@@ -135,7 +135,7 @@ def evaluate_snapshot(snapshot: object) -> dict:
         }}
 
 
-def _evaluate(snapshot, envelope):
+def _evaluate(snapshot, envelope, planner_mode):
     root = _object(snapshot, "$", {"schema_version", "capability", "request_id", "snapshot_id",
                                    "subject_ref", "assembled_at", "profile", "coverage", "events", "purchase"})
     try:
@@ -169,7 +169,7 @@ def _evaluate(snapshot, envelope):
         raise InputIssue("profile.balance_basis", "settled_cash_basis_must_be_confirmed")
 
     purchase = _object(root.get("purchase"), "purchase", {"item_name", "request_date", "requested_amount",
-                                                        "desired_completion_date"})
+                                                        "desired_completion_date", "planning_goal"})
     item = _text(purchase.get("item_name"), "purchase.item_name")
     request_date = _day(purchase.get("request_date"), "purchase.request_date")
     if request_date > date.max - timedelta(days=90):
@@ -181,6 +181,8 @@ def _evaluate(snapshot, envelope):
     deadline = _day(purchase.get("desired_completion_date"), "purchase.desired_completion_date")
     if not request_date <= deadline <= horizon:
         _invalid("purchase.desired_completion_date", "must_be_within_forecast")
+    goal = _enum(purchase.get("planning_goal", "earliest"), "purchase.planning_goal",
+                 {"earliest", "flexibility", "defer"})
 
     coverage = _object(root.get("coverage"), "coverage", {"expected_debits_complete_through",
         "confirmed_by_user", "recurrence_inference", "same_day_cash_flow_ordering"})
@@ -283,8 +285,7 @@ def _evaluate(snapshot, envelope):
     result = calculate_decision(model_request, financials, flows, [], FxConverter([]),
                                 debits_before_credits=debit_first)
     timeline = build_timeline(request_date, balance, reserve, flows, debits_before_credits=debit_first)
-    # Legacy wait candidates do not verify reserve before their payment date.
-    # Enforce the documented whole-window rule only at the structured boundary.
+    # Independently verify the returned schedule at the service boundary.
     if result.best and not is_payment_schedule_safe(timeline, result.best.payments):
         result = replace(result, best=None, earliest_date_for_full_payment=None, explanation=generate_explanation(
             model_request, model_profile, financials, None, result.amount_safe_to_pay))
@@ -294,6 +295,18 @@ def _evaluate(snapshot, envelope):
         warn("baseline_reserve_breach")
     if plan and not plan.completes_by_deadline:
         warn("desired_completion_date_not_met")
+    planning = {}
+    if planner_mode != "off":
+        from purchase_planner import choose_plan
+        options = [{"id": "defer", "date": None, "by_deadline": True}]
+        earliest = result.earliest_date_for_full_payment
+        for choice, day in (("earliest", earliest), ("deadline", deadline)):
+            if goal != "defer" and day and is_payment_schedule_safe(timeline, [(day, amount)]):
+                options.append({"id": choice, "date": day.isoformat(), "by_deadline": day <= deadline})
+        try:
+            planning["planner"] = choose_plan(goal, options, mode=planner_mode)
+        except Exception:
+            warn("ai_plan_unavailable")
     return {**envelope, "engine_version": ENGINE_VERSION, "outcome": "completed",
             "forecast_end_date": horizon.isoformat(), "decision": {
                 "currency": currency, "amount_safe_to_pay": _format(result.amount_safe_to_pay),
@@ -306,7 +319,7 @@ def _evaluate(snapshot, envelope):
                 "spending_changes_needed": [], "completes_by_deadline": bool(plan and plan.completes_by_deadline),
                 "decision_explanation": result.explanation,
             }, "limitations": ["supplied_data_only", "no_recurrence_inference", "full_payment_only"],
-            "warnings": warnings, "normalization": {
+            "warnings": warnings, **planning, "normalization": {
                 "effective_opening_balance": _format(balance),
                 "reserved_opening_debit_event_ids": reserved, "excluded_event_ids": excluded,
             }}

@@ -19,6 +19,8 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class GoogleLoginSupport {
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private BrowserTokens tokens;
     private final GoogleAccountService accounts;
     private final SecurityContextRepository contexts;
     private final String clientId;
@@ -54,6 +56,7 @@ public class GoogleLoginSupport {
             context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities()));
             SecurityContextHolder.setContext(context);
             request.getSession(true).removeAttribute("LOGIN_OTP_CHALLENGE");
+            if (tokens != null) tokens.start(user, request.getSession(), response);
             contexts.saveContext(context, request, response);
             response.sendRedirect(frontend + "/");
         } catch (RuntimeException exception) {

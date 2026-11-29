@@ -44,6 +44,21 @@ python code/main.py --dataset-dir path/to/dataset --requests sample_requests.csv
 `requests.csv`; pass `sample_requests.csv` to run against the 25 solved
 examples instead, for local verification against known answers).
 
+### How the CSV calculates today's safe amount
+
+The engine forecasts the next 90 days and takes the lowest balance across the
+opening balance and all projected checkpoints. It subtracts the user's minimum
+reserve and clamps the result between zero and the requested amount. Debits
+hit before credits on the same day. The base forecast excludes optional
+spending changes and future payouts inferred from bonus, commission, or
+platform payout history.
+
+For protected variable categories such as groceries or transport, the engine
+uses the last eight weeks of settled spending. An allowance requires eight
+transactions across at least four weeks. It excludes spending already
+projected as a regular bill and covers the part of each weekly allowance
+that remains after known debits. The last partial week is prorated.
+
 ## Running the tests
 
 ```bash

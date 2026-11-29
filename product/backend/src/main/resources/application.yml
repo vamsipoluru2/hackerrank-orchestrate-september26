@@ -36,7 +36,7 @@ spring:
     store-type: jdbc
     jdbc:
       initialize-schema: always
-    timeout: 30m
+    timeout: 15m
 server:
   servlet:
     session:
@@ -61,6 +61,8 @@ logging:
     # DEBUG exception rendering includes rejected validation values (passwords/OTPs).
     org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: INFO
 app:
+  auth:
+    access-key: ${AUTH_ACCESS_TOKEN_KEY:}
   engine:
     enabled: ${ENGINE_ENABLED:false}
     base-url: ${ENGINE_BASE_URL:}

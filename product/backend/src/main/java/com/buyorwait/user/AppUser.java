@@ -100,6 +100,8 @@ public class AppUser implements UserDetails {
     @Column(name = "engine_subject_ref") private UUID engineSubjectRef;
     @Column(name = "expense_coverage_confirmed") private Boolean expenseCoverageConfirmed;
     @Column(name = "expected_debits_complete_through") private LocalDate expectedDebitsCompleteThrough;
+    @Column(name = "weekly_essential_allowance", precision = 19, scale = 2) private BigDecimal weeklyEssentialAllowance;
+    @Column(nullable = false, length = 16) private String role = "USER";
 
     public Boolean getFinancialProfileConfirmed() { return financialProfileConfirmed; }
     public LocalDate getBalanceAsOfDate() { return balanceAsOfDate; }
@@ -108,6 +110,7 @@ public class AppUser implements UserDetails {
     public UUID getEngineSubjectRef() { return engineSubjectRef; }
     public Boolean getExpenseCoverageConfirmed() { return expenseCoverageConfirmed; }
     public LocalDate getExpectedDebitsCompleteThrough() { return expectedDebitsCompleteThrough; }
+    public BigDecimal getWeeklyEssentialAllowance() { return weeklyEssentialAllowance; }
     public void confirmFinancialProfile(LocalDate observed, String basis) {
         financialProfileConfirmed = true;
         balanceAsOfDate = observed;
@@ -117,8 +120,12 @@ public class AppUser implements UserDetails {
         invalidateExpenseCoverage();
     }
     public void confirmExpenseCoverage(LocalDate through, boolean confirmed) {
+        confirmExpenseCoverage(through, confirmed, null);
+    }
+    public void confirmExpenseCoverage(LocalDate through, boolean confirmed, BigDecimal allowance) {
         expectedDebitsCompleteThrough = through;
         expenseCoverageConfirmed = confirmed;
+        weeklyEssentialAllowance = allowance;
     }
     public void invalidateExpenseCoverage() { expenseCoverageConfirmed = false; }
 
@@ -160,6 +167,7 @@ public class AppUser implements UserDetails {
         emailVerificationExpiresAt = null;
     }
     public String getEmail() { return email; }
+    public String getRole() { return role; }
     public String getDisplayName() { return displayName; }
     public String getHomeCurrency() { return homeCurrency; }
     public BigDecimal getCurrentBalance() { return currentBalance; }
@@ -184,7 +192,9 @@ public class AppUser implements UserDetails {
     public String getPassword() { return passwordHash; }
 
     @Override
-    public java.util.Collection<? extends GrantedAuthority> getAuthorities() { return java.util.List.of(); }
+    public java.util.Collection<? extends GrantedAuthority> getAuthorities() {
+        return java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + role));
+    }
 
     @Override
     public boolean isAccountNonExpired() { return true; }

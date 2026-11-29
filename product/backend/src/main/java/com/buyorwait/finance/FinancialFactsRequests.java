@@ -19,10 +19,18 @@ public final class FinancialFactsRequests {
             @NotNull CashState cashState, @NotNull Confirmation confirmation,
             IncomeKind incomeKind, @NotNull Boolean includedInOpeningBalance) {}
     public record CoverageInput(@NotNull LocalDate expectedDebitsCompleteThrough,
-                                @NotNull Boolean confirmedByUser) {}
+                                @NotNull Boolean confirmedByUser, @ExactMoney Money weeklyEssentialAllowance) {
+        public CoverageInput(LocalDate through, Boolean confirmed) { this(through, confirmed, null); }
+    }
     public record SnapshotInput(@NotBlank @Size(max = 160) String itemName,
                                 @NotNull @ExactMoney(positive = true) Money amount,
                                 @NotNull LocalDate requestDate,
                                 @NotNull LocalDate desiredCompletionDate,
-                                SameDayOrdering sameDayCashFlowOrdering) {}
+                                SameDayOrdering sameDayCashFlowOrdering,
+                                @Pattern(regexp = "earliest|flexibility|defer") String planningGoal) {
+        public SnapshotInput(String itemName, Money amount, LocalDate requestDate, LocalDate desiredCompletionDate,
+                             SameDayOrdering sameDayCashFlowOrdering) {
+            this(itemName, amount, requestDate, desiredCompletionDate, sameDayCashFlowOrdering, null);
+        }
+    }
 }

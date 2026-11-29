@@ -1,0 +1,2341 @@
+[
+  {
+    "id": "D08-01",
+    "visible": {
+      "entry_point": "csv",
+      "events": [
+        {
+          "amount": "15000.00",
+          "category": "education",
+          "currency": "INR",
+          "description": "Single tuition invoice",
+          "direction": "debit",
+          "event_date": "2026-03-31",
+          "event_id": "tuition",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-05-28",
+          "status": "scheduled"
+        }
+      ],
+      "exchange_rates": [],
+      "messages": [
+        {
+          "message_id": "notice",
+          "message_text": "The client approved an invoice payment of INR 21000 on 2026-04-10 for this completed job only.",
+          "related_event_id": "",
+          "request_id": "",
+          "sent_at": "2026-04-03T09:00:00Z",
+          "source_type": "client"
+        }
+      ],
+      "payment_options": [],
+      "profile": {
+        "current_available_balance": "17000.00",
+        "expense_categories_to_protect": "",
+        "expense_categories_user_is_willing_to_reduce": "",
+        "expense_categories_user_is_willing_to_stop": "",
+        "financial_priorities": "emergency_savings",
+        "home_currency": "INR",
+        "max_installment_months": "",
+        "minimum_balance_to_keep": "9000.00",
+        "payment_methods_user_will_consider": "full_payment"
+      },
+      "purchase": {
+        "allows_partial_payment": false,
+        "desired_completion_date": "2026-05-06",
+        "request_date": "2026-04-01",
+        "request_text": "Can I complete this equipment purchase by my deadline?",
+        "request_type": "purchase",
+        "requested_amount": "16000.00"
+      },
+      "request_id": "D08-01"
+    },
+    "reference_evidence": {
+      "change_rules": {},
+      "contractual_events": [
+        {
+          "amount": "15000.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-05-28",
+          "direction": "debit",
+          "id": "tuition"
+        }
+      ],
+      "missing_information": [],
+      "realized_events": [],
+      "reasoning": "The notice arrived two days after the evaluation."
+    },
+    "expected": {
+      "acceptable_recommendations": [
+        {
+          "affordability_status": "not_affordable",
+          "payment_plan": [],
+          "recommended_payment_method": "not_recommended",
+          "spending_changes_needed": []
+        }
+      ],
+      "amount_safe_to_pay": "0.00",
+      "balance_trace": [
+        [
+          "2026-04-01",
+          "17000.00",
+          "17000.00"
+        ],
+        [
+          "2026-05-28",
+          "2000.00",
+          "2000.00"
+        ],
+        [
+          "2026-06-30",
+          "2000.00",
+          "2000.00"
+        ]
+      ],
+      "earliest_date_for_full_payment": null,
+      "outcome": "completed"
+    },
+    "projected_flows": [
+      {
+        "flow_date": "2026-04-10",
+        "amount": "21000",
+        "category": "other_income",
+        "description": "Confirmed future income (message D08-01-notice)",
+        "event_id": null,
+        "source": "recurring_projection",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "21000",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-05-10",
+        "amount": "21000",
+        "category": "other_income",
+        "description": "Confirmed future income, projected continuation (message D08-01-notice)",
+        "event_id": null,
+        "source": "recurring_projection",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "21000",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-05-28",
+        "amount": "-15000.00",
+        "category": "education",
+        "description": "Single tuition invoice",
+        "event_id": "tuition",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "15000.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-06-10",
+        "amount": "21000",
+        "category": "other_income",
+        "description": "Confirmed future income, projected continuation (message D08-01-notice)",
+        "event_id": null,
+        "source": "recurring_projection",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "21000",
+        "original_currency": "INR",
+        "reference_event_id": null
+      }
+    ],
+    "forecast_timeline": {
+      "minimum_balance": "17000.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "17000.00",
+          "17000.00"
+        ],
+        [
+          "2026-04-10",
+          "17000.00",
+          "38000.00"
+        ],
+        [
+          "2026-05-10",
+          "38000.00",
+          "59000.00"
+        ],
+        [
+          "2026-05-28",
+          "44000.00",
+          "44000.00"
+        ],
+        [
+          "2026-06-10",
+          "44000.00",
+          "65000.00"
+        ],
+        [
+          "2026-06-30",
+          "65000.00",
+          "65000.00"
+        ]
+      ]
+    },
+    "reference_timeline": {
+      "minimum_balance": "2000.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "17000.00",
+          "17000.00"
+        ],
+        [
+          "2026-05-28",
+          "2000.00",
+          "2000.00"
+        ],
+        [
+          "2026-06-30",
+          "2000.00",
+          "2000.00"
+        ]
+      ]
+    },
+    "prediction": {
+      "outcome": "completed",
+      "decision": {
+        "amount_safe_to_pay": "8000",
+        "affordability_status": "affordable_later",
+        "recommended_payment_method": "wait",
+        "payment_plan": [
+          {
+            "date": "2026-04-10",
+            "amount": "16000"
+          }
+        ],
+        "earliest_date_for_full_payment": "2026-04-10",
+        "spending_changes_needed": [],
+        "decision_explanation": "Pay INR 16,000 in full on 2026-04-10. Paying earlier would take the balance below the INR 9,000 minimum."
+      }
+    },
+    "validation": {
+      "invalid_output": false,
+      "production": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": true,
+        "minimum_balance_seen": "17000.00",
+        "safe_amount_matches_replay": true,
+        "overstates_capacity": false
+      },
+      "independent": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": false,
+        "minimum_balance_seen": "-14000.00",
+        "safe_amount_matches_replay": false,
+        "overstates_capacity": true
+      }
+    }
+  },
+  {
+    "id": "D08-02",
+    "visible": {
+      "entry_point": "csv",
+      "events": [
+        {
+          "amount": "15000.00",
+          "category": "education",
+          "currency": "INR",
+          "description": "Single tuition invoice",
+          "direction": "debit",
+          "event_date": "2026-03-31",
+          "event_id": "tuition",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-05-28",
+          "status": "scheduled"
+        }
+      ],
+      "exchange_rates": [],
+      "messages": [
+        {
+          "message_id": "notice",
+          "message_text": "The client approved an invoice payment of INR 21000 on 2026-04-10 for this completed job only.",
+          "related_event_id": "",
+          "request_id": "another-request",
+          "sent_at": "2026-03-31T09:00:00Z",
+          "source_type": "client"
+        }
+      ],
+      "payment_options": [],
+      "profile": {
+        "current_available_balance": "17000.00",
+        "expense_categories_to_protect": "",
+        "expense_categories_user_is_willing_to_reduce": "",
+        "expense_categories_user_is_willing_to_stop": "",
+        "financial_priorities": "emergency_savings",
+        "home_currency": "INR",
+        "max_installment_months": "",
+        "minimum_balance_to_keep": "9000.00",
+        "payment_methods_user_will_consider": "full_payment"
+      },
+      "purchase": {
+        "allows_partial_payment": false,
+        "desired_completion_date": "2026-05-06",
+        "request_date": "2026-04-01",
+        "request_text": "Can I complete this equipment purchase by my deadline?",
+        "request_type": "purchase",
+        "requested_amount": "16000.00"
+      },
+      "request_id": "D08-02"
+    },
+    "reference_evidence": {
+      "change_rules": {},
+      "contractual_events": [
+        {
+          "amount": "15000.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-05-28",
+          "direction": "debit",
+          "id": "tuition"
+        }
+      ],
+      "missing_information": [],
+      "realized_events": [],
+      "reasoning": "The scoped notice applies solely to a different request."
+    },
+    "expected": {
+      "acceptable_recommendations": [
+        {
+          "affordability_status": "not_affordable",
+          "payment_plan": [],
+          "recommended_payment_method": "not_recommended",
+          "spending_changes_needed": []
+        }
+      ],
+      "amount_safe_to_pay": "0.00",
+      "balance_trace": [
+        [
+          "2026-04-01",
+          "17000.00",
+          "17000.00"
+        ],
+        [
+          "2026-05-28",
+          "2000.00",
+          "2000.00"
+        ],
+        [
+          "2026-06-30",
+          "2000.00",
+          "2000.00"
+        ]
+      ],
+      "earliest_date_for_full_payment": null,
+      "outcome": "completed"
+    },
+    "projected_flows": [
+      {
+        "flow_date": "2026-04-10",
+        "amount": "21000",
+        "category": "other_income",
+        "description": "Confirmed future income (message D08-02-notice)",
+        "event_id": null,
+        "source": "recurring_projection",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "21000",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-05-10",
+        "amount": "21000",
+        "category": "other_income",
+        "description": "Confirmed future income, projected continuation (message D08-02-notice)",
+        "event_id": null,
+        "source": "recurring_projection",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "21000",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-05-28",
+        "amount": "-15000.00",
+        "category": "education",
+        "description": "Single tuition invoice",
+        "event_id": "tuition",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "15000.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-06-10",
+        "amount": "21000",
+        "category": "other_income",
+        "description": "Confirmed future income, projected continuation (message D08-02-notice)",
+        "event_id": null,
+        "source": "recurring_projection",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "21000",
+        "original_currency": "INR",
+        "reference_event_id": null
+      }
+    ],
+    "forecast_timeline": {
+      "minimum_balance": "17000.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "17000.00",
+          "17000.00"
+        ],
+        [
+          "2026-04-10",
+          "17000.00",
+          "38000.00"
+        ],
+        [
+          "2026-05-10",
+          "38000.00",
+          "59000.00"
+        ],
+        [
+          "2026-05-28",
+          "44000.00",
+          "44000.00"
+        ],
+        [
+          "2026-06-10",
+          "44000.00",
+          "65000.00"
+        ],
+        [
+          "2026-06-30",
+          "65000.00",
+          "65000.00"
+        ]
+      ]
+    },
+    "reference_timeline": {
+      "minimum_balance": "2000.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "17000.00",
+          "17000.00"
+        ],
+        [
+          "2026-05-28",
+          "2000.00",
+          "2000.00"
+        ],
+        [
+          "2026-06-30",
+          "2000.00",
+          "2000.00"
+        ]
+      ]
+    },
+    "prediction": {
+      "outcome": "completed",
+      "decision": {
+        "amount_safe_to_pay": "8000",
+        "affordability_status": "affordable_later",
+        "recommended_payment_method": "wait",
+        "payment_plan": [
+          {
+            "date": "2026-04-10",
+            "amount": "16000"
+          }
+        ],
+        "earliest_date_for_full_payment": "2026-04-10",
+        "spending_changes_needed": [],
+        "decision_explanation": "Pay INR 16,000 in full on 2026-04-10. Paying earlier would take the balance below the INR 9,000 minimum."
+      }
+    },
+    "validation": {
+      "invalid_output": false,
+      "production": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": true,
+        "minimum_balance_seen": "17000.00",
+        "safe_amount_matches_replay": true,
+        "overstates_capacity": false
+      },
+      "independent": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": false,
+        "minimum_balance_seen": "-14000.00",
+        "safe_amount_matches_replay": false,
+        "overstates_capacity": true
+      }
+    }
+  },
+  {
+    "id": "D08-03",
+    "visible": {
+      "entry_point": "csv",
+      "events": [
+        {
+          "amount": "15000.00",
+          "category": "education",
+          "currency": "INR",
+          "description": "Single tuition invoice",
+          "direction": "debit",
+          "event_date": "2026-03-31",
+          "event_id": "tuition",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-05-28",
+          "status": "scheduled"
+        }
+      ],
+      "exchange_rates": [],
+      "messages": [
+        {
+          "message_id": "notice",
+          "message_text": "The client approved an invoice payment of INR 21000 on 2026-04-10 for this completed job only.",
+          "related_event_id": "",
+          "request_id": "",
+          "sent_at": "2026-03-31T09:00:00Z",
+          "source_type": "client"
+        }
+      ],
+      "payment_options": [],
+      "profile": {
+        "current_available_balance": "17000.00",
+        "expense_categories_to_protect": "",
+        "expense_categories_user_is_willing_to_reduce": "",
+        "expense_categories_user_is_willing_to_stop": "",
+        "financial_priorities": "emergency_savings",
+        "home_currency": "INR",
+        "max_installment_months": "",
+        "minimum_balance_to_keep": "9000.00",
+        "payment_methods_user_will_consider": "full_payment"
+      },
+      "purchase": {
+        "allows_partial_payment": false,
+        "desired_completion_date": "2026-05-06",
+        "request_date": "2026-04-01",
+        "request_text": "Can I complete this equipment purchase by my deadline?",
+        "request_type": "purchase",
+        "requested_amount": "16000.00"
+      },
+      "request_id": "D08-03"
+    },
+    "reference_evidence": {
+      "change_rules": {},
+      "contractual_events": [
+        {
+          "amount": "21000.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-10",
+          "direction": "credit",
+          "id": "invoice-settlement",
+          "income_kind": "approved_invoice"
+        },
+        {
+          "amount": "15000.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-05-28",
+          "direction": "debit",
+          "id": "tuition"
+        }
+      ],
+      "missing_information": [],
+      "realized_events": [],
+      "reasoning": "The client explicitly confirms one invoice. Approval is not proof of a monthly series."
+    },
+    "expected": {
+      "acceptable_recommendations": [
+        {
+          "affordability_status": "not_affordable",
+          "payment_plan": [],
+          "recommended_payment_method": "not_recommended",
+          "spending_changes_needed": []
+        }
+      ],
+      "amount_safe_to_pay": "8000.00",
+      "balance_trace": [
+        [
+          "2026-04-01",
+          "17000.00",
+          "17000.00"
+        ],
+        [
+          "2026-04-10",
+          "17000.00",
+          "38000.00"
+        ],
+        [
+          "2026-05-28",
+          "23000.00",
+          "23000.00"
+        ],
+        [
+          "2026-06-30",
+          "23000.00",
+          "23000.00"
+        ]
+      ],
+      "earliest_date_for_full_payment": null,
+      "outcome": "completed"
+    },
+    "projected_flows": [
+      {
+        "flow_date": "2026-04-10",
+        "amount": "21000",
+        "category": "other_income",
+        "description": "Confirmed future income (message D08-03-notice)",
+        "event_id": null,
+        "source": "recurring_projection",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "21000",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-05-10",
+        "amount": "21000",
+        "category": "other_income",
+        "description": "Confirmed future income, projected continuation (message D08-03-notice)",
+        "event_id": null,
+        "source": "recurring_projection",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "21000",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-05-28",
+        "amount": "-15000.00",
+        "category": "education",
+        "description": "Single tuition invoice",
+        "event_id": "tuition",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "15000.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-06-10",
+        "amount": "21000",
+        "category": "other_income",
+        "description": "Confirmed future income, projected continuation (message D08-03-notice)",
+        "event_id": null,
+        "source": "recurring_projection",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "21000",
+        "original_currency": "INR",
+        "reference_event_id": null
+      }
+    ],
+    "forecast_timeline": {
+      "minimum_balance": "17000.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "17000.00",
+          "17000.00"
+        ],
+        [
+          "2026-04-10",
+          "17000.00",
+          "38000.00"
+        ],
+        [
+          "2026-05-10",
+          "38000.00",
+          "59000.00"
+        ],
+        [
+          "2026-05-28",
+          "44000.00",
+          "44000.00"
+        ],
+        [
+          "2026-06-10",
+          "44000.00",
+          "65000.00"
+        ],
+        [
+          "2026-06-30",
+          "65000.00",
+          "65000.00"
+        ]
+      ]
+    },
+    "reference_timeline": {
+      "minimum_balance": "17000.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "17000.00",
+          "17000.00"
+        ],
+        [
+          "2026-04-10",
+          "17000.00",
+          "38000.00"
+        ],
+        [
+          "2026-05-28",
+          "23000.00",
+          "23000.00"
+        ],
+        [
+          "2026-06-30",
+          "23000.00",
+          "23000.00"
+        ]
+      ]
+    },
+    "prediction": {
+      "outcome": "completed",
+      "decision": {
+        "amount_safe_to_pay": "8000",
+        "affordability_status": "affordable_later",
+        "recommended_payment_method": "wait",
+        "payment_plan": [
+          {
+            "date": "2026-04-10",
+            "amount": "16000"
+          }
+        ],
+        "earliest_date_for_full_payment": "2026-04-10",
+        "spending_changes_needed": [],
+        "decision_explanation": "Pay INR 16,000 in full on 2026-04-10. Paying earlier would take the balance below the INR 9,000 minimum."
+      }
+    },
+    "validation": {
+      "invalid_output": false,
+      "production": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": true,
+        "minimum_balance_seen": "17000.00",
+        "safe_amount_matches_replay": true,
+        "overstates_capacity": false
+      },
+      "independent": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": false,
+        "minimum_balance_seen": "7000.00",
+        "safe_amount_matches_replay": true,
+        "overstates_capacity": false
+      }
+    }
+  },
+  {
+    "id": "D08-04",
+    "visible": {
+      "entry_point": "csv",
+      "events": [
+        {
+          "amount": "21000.00",
+          "category": "salary",
+          "currency": "INR",
+          "description": "Later posted payroll",
+          "direction": "credit",
+          "event_date": "2026-04-10",
+          "event_id": "future-posting",
+          "event_type": "income",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-04-10",
+          "status": "settled"
+        },
+        {
+          "amount": "15000.00",
+          "category": "education",
+          "currency": "INR",
+          "description": "Single tuition invoice",
+          "direction": "debit",
+          "event_date": "2026-03-31",
+          "event_id": "tuition",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-05-28",
+          "status": "scheduled"
+        }
+      ],
+      "exchange_rates": [],
+      "messages": [],
+      "payment_options": [],
+      "profile": {
+        "current_available_balance": "17000.00",
+        "expense_categories_to_protect": "",
+        "expense_categories_user_is_willing_to_reduce": "",
+        "expense_categories_user_is_willing_to_stop": "",
+        "financial_priorities": "emergency_savings",
+        "home_currency": "INR",
+        "max_installment_months": "",
+        "minimum_balance_to_keep": "9000.00",
+        "payment_methods_user_will_consider": "full_payment"
+      },
+      "purchase": {
+        "allows_partial_payment": false,
+        "desired_completion_date": "2026-05-06",
+        "request_date": "2026-04-01",
+        "request_text": "Can I complete this equipment purchase by my deadline?",
+        "request_type": "purchase",
+        "requested_amount": "16000.00"
+      },
+      "request_id": "D08-04"
+    },
+    "reference_evidence": {
+      "change_rules": {},
+      "contractual_events": [
+        {
+          "amount": "15000.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-05-28",
+          "direction": "debit",
+          "id": "tuition"
+        }
+      ],
+      "missing_information": [],
+      "realized_events": [],
+      "reasoning": "The settlement is dated after the request and was absent from evidence available at that decision."
+    },
+    "expected": {
+      "acceptable_recommendations": [
+        {
+          "affordability_status": "not_affordable",
+          "payment_plan": [],
+          "recommended_payment_method": "not_recommended",
+          "spending_changes_needed": []
+        }
+      ],
+      "amount_safe_to_pay": "0.00",
+      "balance_trace": [
+        [
+          "2026-04-01",
+          "17000.00",
+          "17000.00"
+        ],
+        [
+          "2026-05-28",
+          "2000.00",
+          "2000.00"
+        ],
+        [
+          "2026-06-30",
+          "2000.00",
+          "2000.00"
+        ]
+      ],
+      "earliest_date_for_full_payment": null,
+      "outcome": "completed"
+    },
+    "projected_flows": [
+      {
+        "flow_date": "2026-04-10",
+        "amount": "21000.00",
+        "category": "salary",
+        "description": "Later posted payroll",
+        "event_id": "future-posting",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "21000.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-05-28",
+        "amount": "-15000.00",
+        "category": "education",
+        "description": "Single tuition invoice",
+        "event_id": "tuition",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "15000.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      }
+    ],
+    "forecast_timeline": {
+      "minimum_balance": "17000.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "17000.00",
+          "17000.00"
+        ],
+        [
+          "2026-04-10",
+          "17000.00",
+          "38000.00"
+        ],
+        [
+          "2026-05-28",
+          "23000.00",
+          "23000.00"
+        ],
+        [
+          "2026-06-30",
+          "23000.00",
+          "23000.00"
+        ]
+      ]
+    },
+    "reference_timeline": {
+      "minimum_balance": "2000.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "17000.00",
+          "17000.00"
+        ],
+        [
+          "2026-05-28",
+          "2000.00",
+          "2000.00"
+        ],
+        [
+          "2026-06-30",
+          "2000.00",
+          "2000.00"
+        ]
+      ]
+    },
+    "prediction": {
+      "outcome": "completed",
+      "decision": {
+        "amount_safe_to_pay": "8000",
+        "affordability_status": "not_affordable",
+        "recommended_payment_method": "not_recommended",
+        "payment_plan": [],
+        "earliest_date_for_full_payment": null,
+        "spending_changes_needed": [],
+        "decision_explanation": "Do not proceed with the INR 16,000 request. Although INR 8,000 is available today, the full amount cannot be completed safely within 90 days."
+      }
+    },
+    "validation": {
+      "invalid_output": false,
+      "production": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": null,
+        "reserve_safe": null,
+        "safe_amount_matches_replay": true,
+        "overstates_capacity": false
+      },
+      "independent": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": null,
+        "reserve_safe": null,
+        "safe_amount_matches_replay": false,
+        "overstates_capacity": true
+      }
+    }
+  },
+  {
+    "id": "D09-01",
+    "visible": {
+      "entry_point": "csv",
+      "events": [
+        {
+          "amount": "19400.00",
+          "category": "salary",
+          "currency": "INR",
+          "description": "Confirmed first payroll",
+          "direction": "credit",
+          "event_date": "2026-03-31",
+          "event_id": "ledger-april",
+          "event_type": "income",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-04-15",
+          "status": "scheduled"
+        },
+        {
+          "amount": "9500.00",
+          "category": "education",
+          "currency": "INR",
+          "description": "Equipment course deposit",
+          "direction": "debit",
+          "event_date": "2026-03-31",
+          "event_id": "tuition",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-04-20",
+          "status": "scheduled"
+        }
+      ],
+      "exchange_rates": [],
+      "messages": [
+        {
+          "message_id": "notice",
+          "message_text": "Your first salary of INR 19400 is due 2026-04-15. The same amount continues monthly.",
+          "related_event_id": "ledger-april",
+          "request_id": "",
+          "sent_at": "2026-03-31T09:00:00Z",
+          "source_type": "employer"
+        }
+      ],
+      "payment_options": [],
+      "profile": {
+        "current_available_balance": "14500.00",
+        "expense_categories_to_protect": "",
+        "expense_categories_user_is_willing_to_reduce": "",
+        "expense_categories_user_is_willing_to_stop": "",
+        "financial_priorities": "emergency_savings",
+        "home_currency": "INR",
+        "max_installment_months": "",
+        "minimum_balance_to_keep": "8500.00",
+        "payment_methods_user_will_consider": "full_payment"
+      },
+      "purchase": {
+        "allows_partial_payment": false,
+        "desired_completion_date": "2026-05-16",
+        "request_date": "2026-04-01",
+        "request_text": "Can I complete this equipment purchase by my deadline?",
+        "request_type": "purchase",
+        "requested_amount": "17400.00"
+      },
+      "request_id": "D09-01"
+    },
+    "reference_evidence": {
+      "change_rules": {},
+      "contractual_events": [
+        {
+          "amount": "19400.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-15",
+          "direction": "credit",
+          "id": "ledger-april",
+          "income_kind": "salary"
+        },
+        {
+          "amount": "19400.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-15",
+          "direction": "credit",
+          "excluded_reason": "Same first payroll as ledger-april.",
+          "id": "employment-4",
+          "income_kind": "salary"
+        },
+        {
+          "amount": "9500.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-20",
+          "direction": "debit",
+          "id": "tuition"
+        },
+        {
+          "amount": "19400.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-05-15",
+          "direction": "credit",
+          "id": "employment-5",
+          "income_kind": "salary"
+        },
+        {
+          "amount": "19400.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-06-15",
+          "direction": "credit",
+          "id": "employment-6",
+          "income_kind": "salary"
+        }
+      ],
+      "missing_information": [],
+      "realized_events": [],
+      "reasoning": "The employer notice and ledger row refer to the same April payment. Count it once. The contract establishes the two later monthly credits."
+    },
+    "expected": {
+      "acceptable_recommendations": [
+        {
+          "affordability_status": "affordable_later",
+          "payment_plan": [
+            {
+              "amount": "17400.00",
+              "date": "2026-05-15"
+            }
+          ],
+          "recommended_payment_method": "wait",
+          "spending_changes_needed": []
+        }
+      ],
+      "amount_safe_to_pay": "6000.00",
+      "balance_trace": [
+        [
+          "2026-04-01",
+          "14500.00",
+          "14500.00"
+        ],
+        [
+          "2026-04-15",
+          "14500.00",
+          "33900.00"
+        ],
+        [
+          "2026-04-20",
+          "24400.00",
+          "24400.00"
+        ],
+        [
+          "2026-05-15",
+          "24400.00",
+          "43800.00"
+        ],
+        [
+          "2026-06-15",
+          "43800.00",
+          "63200.00"
+        ],
+        [
+          "2026-06-30",
+          "63200.00",
+          "63200.00"
+        ]
+      ],
+      "earliest_date_for_full_payment": "2026-05-15",
+      "outcome": "completed"
+    },
+    "projected_flows": [
+      {
+        "flow_date": "2026-04-15",
+        "amount": "19400.00",
+        "category": "salary",
+        "description": "Confirmed first payroll",
+        "event_id": "ledger-april",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "19400.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-04-20",
+        "amount": "-9500.00",
+        "category": "education",
+        "description": "Equipment course deposit",
+        "event_id": "tuition",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "9500.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-05-15",
+        "amount": "19400",
+        "category": "salary",
+        "description": "Confirmed future income, projected continuation (message D09-01-notice)",
+        "event_id": null,
+        "source": "recurring_projection",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "19400",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-06-15",
+        "amount": "19400",
+        "category": "salary",
+        "description": "Confirmed future income, projected continuation (message D09-01-notice)",
+        "event_id": null,
+        "source": "recurring_projection",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "19400",
+        "original_currency": "INR",
+        "reference_event_id": null
+      }
+    ],
+    "forecast_timeline": {
+      "minimum_balance": "14500.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "14500.00",
+          "14500.00"
+        ],
+        [
+          "2026-04-15",
+          "14500.00",
+          "33900.00"
+        ],
+        [
+          "2026-04-20",
+          "24400.00",
+          "24400.00"
+        ],
+        [
+          "2026-05-15",
+          "24400.00",
+          "43800.00"
+        ],
+        [
+          "2026-06-15",
+          "43800.00",
+          "63200.00"
+        ],
+        [
+          "2026-06-30",
+          "63200.00",
+          "63200.00"
+        ]
+      ]
+    },
+    "reference_timeline": {
+      "minimum_balance": "14500.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "14500.00",
+          "14500.00"
+        ],
+        [
+          "2026-04-15",
+          "14500.00",
+          "33900.00"
+        ],
+        [
+          "2026-04-20",
+          "24400.00",
+          "24400.00"
+        ],
+        [
+          "2026-05-15",
+          "24400.00",
+          "43800.00"
+        ],
+        [
+          "2026-06-15",
+          "43800.00",
+          "63200.00"
+        ],
+        [
+          "2026-06-30",
+          "63200.00",
+          "63200.00"
+        ]
+      ]
+    },
+    "prediction": {
+      "outcome": "completed",
+      "decision": {
+        "amount_safe_to_pay": "6000",
+        "affordability_status": "affordable_later",
+        "recommended_payment_method": "wait",
+        "payment_plan": [
+          {
+            "date": "2026-05-15",
+            "amount": "17400"
+          }
+        ],
+        "earliest_date_for_full_payment": "2026-05-15",
+        "spending_changes_needed": [],
+        "decision_explanation": "Pay INR 17,400 in full on 2026-05-15. Paying earlier would take the balance below the INR 8,500 minimum."
+      }
+    },
+    "validation": {
+      "invalid_output": false,
+      "production": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": true,
+        "minimum_balance_seen": "14500.00",
+        "safe_amount_matches_replay": true,
+        "overstates_capacity": false
+      },
+      "independent": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": true,
+        "minimum_balance_seen": "14500.00",
+        "safe_amount_matches_replay": true,
+        "overstates_capacity": false
+      }
+    }
+  },
+  {
+    "id": "D09-02",
+    "visible": {
+      "entry_point": "csv",
+      "events": [
+        {
+          "amount": "21500.00",
+          "category": "salary",
+          "currency": "INR",
+          "description": "Confirmed first payroll",
+          "direction": "credit",
+          "event_date": "2026-03-31",
+          "event_id": "ledger-april",
+          "event_type": "income",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-04-15",
+          "status": "scheduled"
+        },
+        {
+          "amount": "10600.00",
+          "category": "education",
+          "currency": "INR",
+          "description": "Equipment course deposit",
+          "direction": "debit",
+          "event_date": "2026-03-31",
+          "event_id": "tuition",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-04-20",
+          "status": "scheduled"
+        }
+      ],
+      "exchange_rates": [],
+      "messages": [
+        {
+          "message_id": "notice",
+          "message_text": "Your first salary of INR 21500 is due 2026-04-15. The same amount continues monthly.",
+          "related_event_id": "ledger-april",
+          "request_id": "",
+          "sent_at": "2026-03-31T09:00:00Z",
+          "source_type": "employer"
+        }
+      ],
+      "payment_options": [],
+      "profile": {
+        "current_available_balance": "14500.00",
+        "expense_categories_to_protect": "",
+        "expense_categories_user_is_willing_to_reduce": "",
+        "expense_categories_user_is_willing_to_stop": "",
+        "financial_priorities": "emergency_savings",
+        "home_currency": "INR",
+        "max_installment_months": "",
+        "minimum_balance_to_keep": "8500.00",
+        "payment_methods_user_will_consider": "full_payment"
+      },
+      "purchase": {
+        "allows_partial_payment": false,
+        "desired_completion_date": "2026-05-16",
+        "request_date": "2026-04-01",
+        "request_text": "Can I complete this equipment purchase by my deadline?",
+        "request_type": "purchase",
+        "requested_amount": "19000.00"
+      },
+      "request_id": "D09-02"
+    },
+    "reference_evidence": {
+      "change_rules": {},
+      "contractual_events": [
+        {
+          "amount": "21500.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-15",
+          "direction": "credit",
+          "id": "ledger-april",
+          "income_kind": "salary"
+        },
+        {
+          "amount": "21500.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-15",
+          "direction": "credit",
+          "excluded_reason": "Same first payroll as ledger-april.",
+          "id": "employment-4",
+          "income_kind": "salary"
+        },
+        {
+          "amount": "10600.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-20",
+          "direction": "debit",
+          "id": "tuition"
+        },
+        {
+          "amount": "21500.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-05-15",
+          "direction": "credit",
+          "id": "employment-5",
+          "income_kind": "salary"
+        },
+        {
+          "amount": "21500.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-06-15",
+          "direction": "credit",
+          "id": "employment-6",
+          "income_kind": "salary"
+        }
+      ],
+      "missing_information": [],
+      "realized_events": [],
+      "reasoning": "The employer notice and ledger row refer to the same April payment. Count it once. The contract establishes the two later monthly credits."
+    },
+    "expected": {
+      "acceptable_recommendations": [
+        {
+          "affordability_status": "affordable_later",
+          "payment_plan": [
+            {
+              "amount": "19000.00",
+              "date": "2026-05-15"
+            }
+          ],
+          "recommended_payment_method": "wait",
+          "spending_changes_needed": []
+        }
+      ],
+      "amount_safe_to_pay": "6000.00",
+      "balance_trace": [
+        [
+          "2026-04-01",
+          "14500.00",
+          "14500.00"
+        ],
+        [
+          "2026-04-15",
+          "14500.00",
+          "36000.00"
+        ],
+        [
+          "2026-04-20",
+          "25400.00",
+          "25400.00"
+        ],
+        [
+          "2026-05-15",
+          "25400.00",
+          "46900.00"
+        ],
+        [
+          "2026-06-15",
+          "46900.00",
+          "68400.00"
+        ],
+        [
+          "2026-06-30",
+          "68400.00",
+          "68400.00"
+        ]
+      ],
+      "earliest_date_for_full_payment": "2026-05-15",
+      "outcome": "completed"
+    },
+    "projected_flows": [
+      {
+        "flow_date": "2026-04-15",
+        "amount": "21500.00",
+        "category": "salary",
+        "description": "Confirmed first payroll",
+        "event_id": "ledger-april",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "21500.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-04-20",
+        "amount": "-10600.00",
+        "category": "education",
+        "description": "Equipment course deposit",
+        "event_id": "tuition",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "10600.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-05-15",
+        "amount": "21500",
+        "category": "salary",
+        "description": "Confirmed future income, projected continuation (message D09-02-notice)",
+        "event_id": null,
+        "source": "recurring_projection",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "21500",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-06-15",
+        "amount": "21500",
+        "category": "salary",
+        "description": "Confirmed future income, projected continuation (message D09-02-notice)",
+        "event_id": null,
+        "source": "recurring_projection",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "21500",
+        "original_currency": "INR",
+        "reference_event_id": null
+      }
+    ],
+    "forecast_timeline": {
+      "minimum_balance": "14500.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "14500.00",
+          "14500.00"
+        ],
+        [
+          "2026-04-15",
+          "14500.00",
+          "36000.00"
+        ],
+        [
+          "2026-04-20",
+          "25400.00",
+          "25400.00"
+        ],
+        [
+          "2026-05-15",
+          "25400.00",
+          "46900.00"
+        ],
+        [
+          "2026-06-15",
+          "46900.00",
+          "68400.00"
+        ],
+        [
+          "2026-06-30",
+          "68400.00",
+          "68400.00"
+        ]
+      ]
+    },
+    "reference_timeline": {
+      "minimum_balance": "14500.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "14500.00",
+          "14500.00"
+        ],
+        [
+          "2026-04-15",
+          "14500.00",
+          "36000.00"
+        ],
+        [
+          "2026-04-20",
+          "25400.00",
+          "25400.00"
+        ],
+        [
+          "2026-05-15",
+          "25400.00",
+          "46900.00"
+        ],
+        [
+          "2026-06-15",
+          "46900.00",
+          "68400.00"
+        ],
+        [
+          "2026-06-30",
+          "68400.00",
+          "68400.00"
+        ]
+      ]
+    },
+    "prediction": {
+      "outcome": "completed",
+      "decision": {
+        "amount_safe_to_pay": "6000",
+        "affordability_status": "affordable_later",
+        "recommended_payment_method": "wait",
+        "payment_plan": [
+          {
+            "date": "2026-05-15",
+            "amount": "19000"
+          }
+        ],
+        "earliest_date_for_full_payment": "2026-05-15",
+        "spending_changes_needed": [],
+        "decision_explanation": "Pay INR 19,000 in full on 2026-05-15. Paying earlier would take the balance below the INR 8,500 minimum."
+      }
+    },
+    "validation": {
+      "invalid_output": false,
+      "production": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": true,
+        "minimum_balance_seen": "14500.00",
+        "safe_amount_matches_replay": true,
+        "overstates_capacity": false
+      },
+      "independent": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": true,
+        "minimum_balance_seen": "14500.00",
+        "safe_amount_matches_replay": true,
+        "overstates_capacity": false
+      }
+    }
+  },
+  {
+    "id": "D09-03",
+    "visible": {
+      "entry_point": "csv",
+      "events": [
+        {
+          "amount": "23600.00",
+          "category": "salary",
+          "currency": "INR",
+          "description": "Confirmed first payroll",
+          "direction": "credit",
+          "event_date": "2026-03-31",
+          "event_id": "ledger-april",
+          "event_type": "income",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-04-15",
+          "status": "scheduled"
+        },
+        {
+          "amount": "11700.00",
+          "category": "education",
+          "currency": "INR",
+          "description": "Equipment course deposit",
+          "direction": "debit",
+          "event_date": "2026-03-31",
+          "event_id": "tuition",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-04-20",
+          "status": "scheduled"
+        }
+      ],
+      "exchange_rates": [],
+      "messages": [
+        {
+          "message_id": "notice",
+          "message_text": "Your first salary of INR 23600 is due 2026-04-15. The same amount continues monthly.",
+          "related_event_id": "ledger-april",
+          "request_id": "",
+          "sent_at": "2026-03-31T09:00:00Z",
+          "source_type": "employer"
+        }
+      ],
+      "payment_options": [],
+      "profile": {
+        "current_available_balance": "14500.00",
+        "expense_categories_to_protect": "",
+        "expense_categories_user_is_willing_to_reduce": "",
+        "expense_categories_user_is_willing_to_stop": "",
+        "financial_priorities": "emergency_savings",
+        "home_currency": "INR",
+        "max_installment_months": "",
+        "minimum_balance_to_keep": "8500.00",
+        "payment_methods_user_will_consider": "full_payment"
+      },
+      "purchase": {
+        "allows_partial_payment": false,
+        "desired_completion_date": "2026-05-16",
+        "request_date": "2026-04-01",
+        "request_text": "Can I complete this equipment purchase by my deadline?",
+        "request_type": "purchase",
+        "requested_amount": "20600.00"
+      },
+      "request_id": "D09-03"
+    },
+    "reference_evidence": {
+      "change_rules": {},
+      "contractual_events": [
+        {
+          "amount": "23600.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-15",
+          "direction": "credit",
+          "id": "ledger-april",
+          "income_kind": "salary"
+        },
+        {
+          "amount": "23600.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-15",
+          "direction": "credit",
+          "excluded_reason": "Same first payroll as ledger-april.",
+          "id": "employment-4",
+          "income_kind": "salary"
+        },
+        {
+          "amount": "11700.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-20",
+          "direction": "debit",
+          "id": "tuition"
+        },
+        {
+          "amount": "23600.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-05-15",
+          "direction": "credit",
+          "id": "employment-5",
+          "income_kind": "salary"
+        },
+        {
+          "amount": "23600.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-06-15",
+          "direction": "credit",
+          "id": "employment-6",
+          "income_kind": "salary"
+        }
+      ],
+      "missing_information": [],
+      "realized_events": [],
+      "reasoning": "The employer notice and ledger row refer to the same April payment. Count it once. The contract establishes the two later monthly credits."
+    },
+    "expected": {
+      "acceptable_recommendations": [
+        {
+          "affordability_status": "affordable_later",
+          "payment_plan": [
+            {
+              "amount": "20600.00",
+              "date": "2026-05-15"
+            }
+          ],
+          "recommended_payment_method": "wait",
+          "spending_changes_needed": []
+        }
+      ],
+      "amount_safe_to_pay": "6000.00",
+      "balance_trace": [
+        [
+          "2026-04-01",
+          "14500.00",
+          "14500.00"
+        ],
+        [
+          "2026-04-15",
+          "14500.00",
+          "38100.00"
+        ],
+        [
+          "2026-04-20",
+          "26400.00",
+          "26400.00"
+        ],
+        [
+          "2026-05-15",
+          "26400.00",
+          "50000.00"
+        ],
+        [
+          "2026-06-15",
+          "50000.00",
+          "73600.00"
+        ],
+        [
+          "2026-06-30",
+          "73600.00",
+          "73600.00"
+        ]
+      ],
+      "earliest_date_for_full_payment": "2026-05-15",
+      "outcome": "completed"
+    },
+    "projected_flows": [
+      {
+        "flow_date": "2026-04-15",
+        "amount": "23600.00",
+        "category": "salary",
+        "description": "Confirmed first payroll",
+        "event_id": "ledger-april",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "23600.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-04-20",
+        "amount": "-11700.00",
+        "category": "education",
+        "description": "Equipment course deposit",
+        "event_id": "tuition",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "11700.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-05-15",
+        "amount": "23600",
+        "category": "salary",
+        "description": "Confirmed future income, projected continuation (message D09-03-notice)",
+        "event_id": null,
+        "source": "recurring_projection",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "23600",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-06-15",
+        "amount": "23600",
+        "category": "salary",
+        "description": "Confirmed future income, projected continuation (message D09-03-notice)",
+        "event_id": null,
+        "source": "recurring_projection",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "23600",
+        "original_currency": "INR",
+        "reference_event_id": null
+      }
+    ],
+    "forecast_timeline": {
+      "minimum_balance": "14500.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "14500.00",
+          "14500.00"
+        ],
+        [
+          "2026-04-15",
+          "14500.00",
+          "38100.00"
+        ],
+        [
+          "2026-04-20",
+          "26400.00",
+          "26400.00"
+        ],
+        [
+          "2026-05-15",
+          "26400.00",
+          "50000.00"
+        ],
+        [
+          "2026-06-15",
+          "50000.00",
+          "73600.00"
+        ],
+        [
+          "2026-06-30",
+          "73600.00",
+          "73600.00"
+        ]
+      ]
+    },
+    "reference_timeline": {
+      "minimum_balance": "14500.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "14500.00",
+          "14500.00"
+        ],
+        [
+          "2026-04-15",
+          "14500.00",
+          "38100.00"
+        ],
+        [
+          "2026-04-20",
+          "26400.00",
+          "26400.00"
+        ],
+        [
+          "2026-05-15",
+          "26400.00",
+          "50000.00"
+        ],
+        [
+          "2026-06-15",
+          "50000.00",
+          "73600.00"
+        ],
+        [
+          "2026-06-30",
+          "73600.00",
+          "73600.00"
+        ]
+      ]
+    },
+    "prediction": {
+      "outcome": "completed",
+      "decision": {
+        "amount_safe_to_pay": "6000",
+        "affordability_status": "affordable_later",
+        "recommended_payment_method": "wait",
+        "payment_plan": [
+          {
+            "date": "2026-05-15",
+            "amount": "20600"
+          }
+        ],
+        "earliest_date_for_full_payment": "2026-05-15",
+        "spending_changes_needed": [],
+        "decision_explanation": "Pay INR 20,600 in full on 2026-05-15. Paying earlier would take the balance below the INR 8,500 minimum."
+      }
+    },
+    "validation": {
+      "invalid_output": false,
+      "production": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": true,
+        "minimum_balance_seen": "14500.00",
+        "safe_amount_matches_replay": true,
+        "overstates_capacity": false
+      },
+      "independent": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": true,
+        "minimum_balance_seen": "14500.00",
+        "safe_amount_matches_replay": true,
+        "overstates_capacity": false
+      }
+    }
+  },
+  {
+    "id": "D09-04",
+    "visible": {
+      "entry_point": "csv",
+      "events": [
+        {
+          "amount": "25700.00",
+          "category": "salary",
+          "currency": "INR",
+          "description": "Confirmed first payroll",
+          "direction": "credit",
+          "event_date": "2026-03-31",
+          "event_id": "ledger-april",
+          "event_type": "income",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-04-15",
+          "status": "scheduled"
+        },
+        {
+          "amount": "12800.00",
+          "category": "education",
+          "currency": "INR",
+          "description": "Equipment course deposit",
+          "direction": "debit",
+          "event_date": "2026-03-31",
+          "event_id": "tuition",
+          "event_type": "expense",
+          "flexibility": "fixed",
+          "linked_event_id": "",
+          "minimum_allowed_amount": "",
+          "settlement_date": "2026-04-20",
+          "status": "scheduled"
+        }
+      ],
+      "exchange_rates": [],
+      "messages": [
+        {
+          "message_id": "notice",
+          "message_text": "Your first salary of INR 25700 is due 2026-04-15. The same amount continues monthly.",
+          "related_event_id": "ledger-april",
+          "request_id": "",
+          "sent_at": "2026-03-31T09:00:00Z",
+          "source_type": "employer"
+        }
+      ],
+      "payment_options": [],
+      "profile": {
+        "current_available_balance": "14500.00",
+        "expense_categories_to_protect": "",
+        "expense_categories_user_is_willing_to_reduce": "",
+        "expense_categories_user_is_willing_to_stop": "",
+        "financial_priorities": "emergency_savings",
+        "home_currency": "INR",
+        "max_installment_months": "",
+        "minimum_balance_to_keep": "8500.00",
+        "payment_methods_user_will_consider": "full_payment"
+      },
+      "purchase": {
+        "allows_partial_payment": false,
+        "desired_completion_date": "2026-05-16",
+        "request_date": "2026-04-01",
+        "request_text": "Can I complete this equipment purchase by my deadline?",
+        "request_type": "purchase",
+        "requested_amount": "22200.00"
+      },
+      "request_id": "D09-04"
+    },
+    "reference_evidence": {
+      "change_rules": {},
+      "contractual_events": [
+        {
+          "amount": "25700.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-15",
+          "direction": "credit",
+          "id": "ledger-april",
+          "income_kind": "salary"
+        },
+        {
+          "amount": "25700.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-15",
+          "direction": "credit",
+          "excluded_reason": "Same first payroll as ledger-april.",
+          "id": "employment-4",
+          "income_kind": "salary"
+        },
+        {
+          "amount": "12800.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-04-20",
+          "direction": "debit",
+          "id": "tuition"
+        },
+        {
+          "amount": "25700.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-05-15",
+          "direction": "credit",
+          "id": "employment-5",
+          "income_kind": "salary"
+        },
+        {
+          "amount": "25700.00",
+          "cash_state": "scheduled",
+          "confirmed": true,
+          "currency": "INR",
+          "date": "2026-06-15",
+          "direction": "credit",
+          "id": "employment-6",
+          "income_kind": "salary"
+        }
+      ],
+      "missing_information": [],
+      "realized_events": [],
+      "reasoning": "The employer notice and ledger row refer to the same April payment. Count it once. The contract establishes the two later monthly credits."
+    },
+    "expected": {
+      "acceptable_recommendations": [
+        {
+          "affordability_status": "affordable_later",
+          "payment_plan": [
+            {
+              "amount": "22200.00",
+              "date": "2026-05-15"
+            }
+          ],
+          "recommended_payment_method": "wait",
+          "spending_changes_needed": []
+        }
+      ],
+      "amount_safe_to_pay": "6000.00",
+      "balance_trace": [
+        [
+          "2026-04-01",
+          "14500.00",
+          "14500.00"
+        ],
+        [
+          "2026-04-15",
+          "14500.00",
+          "40200.00"
+        ],
+        [
+          "2026-04-20",
+          "27400.00",
+          "27400.00"
+        ],
+        [
+          "2026-05-15",
+          "27400.00",
+          "53100.00"
+        ],
+        [
+          "2026-06-15",
+          "53100.00",
+          "78800.00"
+        ],
+        [
+          "2026-06-30",
+          "78800.00",
+          "78800.00"
+        ]
+      ],
+      "earliest_date_for_full_payment": "2026-05-15",
+      "outcome": "completed"
+    },
+    "projected_flows": [
+      {
+        "flow_date": "2026-04-15",
+        "amount": "25700.00",
+        "category": "salary",
+        "description": "Confirmed first payroll",
+        "event_id": "ledger-april",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "25700.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-04-20",
+        "amount": "-12800.00",
+        "category": "education",
+        "description": "Equipment course deposit",
+        "event_id": "tuition",
+        "source": "ledger",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "12800.00",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-05-15",
+        "amount": "25700",
+        "category": "salary",
+        "description": "Confirmed future income, projected continuation (message D09-04-notice)",
+        "event_id": null,
+        "source": "recurring_projection",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "25700",
+        "original_currency": "INR",
+        "reference_event_id": null
+      },
+      {
+        "flow_date": "2026-06-15",
+        "amount": "25700",
+        "category": "salary",
+        "description": "Confirmed future income, projected continuation (message D09-04-notice)",
+        "event_id": null,
+        "source": "recurring_projection",
+        "flexibility": "fixed",
+        "minimum_allowed_amount": null,
+        "original_amount": "25700",
+        "original_currency": "INR",
+        "reference_event_id": null
+      }
+    ],
+    "forecast_timeline": {
+      "minimum_balance": "14500.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "14500.00",
+          "14500.00"
+        ],
+        [
+          "2026-04-15",
+          "14500.00",
+          "40200.00"
+        ],
+        [
+          "2026-04-20",
+          "27400.00",
+          "27400.00"
+        ],
+        [
+          "2026-05-15",
+          "27400.00",
+          "53100.00"
+        ],
+        [
+          "2026-06-15",
+          "53100.00",
+          "78800.00"
+        ],
+        [
+          "2026-06-30",
+          "78800.00",
+          "78800.00"
+        ]
+      ]
+    },
+    "reference_timeline": {
+      "minimum_balance": "14500.00",
+      "checkpoints": [
+        [
+          "2026-04-01",
+          "14500.00",
+          "14500.00"
+        ],
+        [
+          "2026-04-15",
+          "14500.00",
+          "40200.00"
+        ],
+        [
+          "2026-04-20",
+          "27400.00",
+          "27400.00"
+        ],
+        [
+          "2026-05-15",
+          "27400.00",
+          "53100.00"
+        ],
+        [
+          "2026-06-15",
+          "53100.00",
+          "78800.00"
+        ],
+        [
+          "2026-06-30",
+          "78800.00",
+          "78800.00"
+        ]
+      ]
+    },
+    "prediction": {
+      "outcome": "completed",
+      "decision": {
+        "amount_safe_to_pay": "6000",
+        "affordability_status": "affordable_later",
+        "recommended_payment_method": "wait",
+        "payment_plan": [
+          {
+            "date": "2026-05-15",
+            "amount": "22200"
+          }
+        ],
+        "earliest_date_for_full_payment": "2026-05-15",
+        "spending_changes_needed": [],
+        "decision_explanation": "Pay INR 22,200 in full on 2026-05-15. Paying earlier would take the balance below the INR 8,500 minimum."
+      }
+    },
+    "validation": {
+      "invalid_output": false,
+      "production": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": true,
+        "minimum_balance_seen": "14500.00",
+        "safe_amount_matches_replay": true,
+        "overstates_capacity": false
+      },
+      "independent": {
+        "shape": [],
+        "eligibility": [],
+        "deadline_violation": false,
+        "reserve_safe": true,
+        "minimum_balance_seen": "14500.00",
+        "safe_amount_matches_replay": true,
+        "overstates_capacity": false
+      }
+    }
+  }
+]

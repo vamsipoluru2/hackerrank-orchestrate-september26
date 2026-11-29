@@ -52,7 +52,8 @@ class EngineDecisionPostgresTest {
         b = users.saveAndFlush(new AppUser("decision-b-"+UUID.randomUUID()+"@example.invalid", "unused-test-hash", "Synthetic B"));
         var auth = new UsernamePasswordAuthenticationToken(a.getEmail(), null);
         facts.updateProfile(auth, new FinancialFactsRequests.ProfileInput("INR", Money.of("50000.00"), Money.of("10000.00"), EngineFixtures.DAY, FinancialFactTypes.BALANCE_BASIS));
-        facts.updateCoverage(auth, new FinancialFactsRequests.CoverageInput(EngineFixtures.DAY.plusDays(90), true));
+        facts.updateCoverage(auth, new FinancialFactsRequests.CoverageInput(
+                EngineFixtures.DAY.plusDays(90), true, EngineContracts.Money.of("0.00")));
     }
     @AfterEach void cleanup() {
         if (a != null) users.findById(a.getId()).ifPresent(users::delete);

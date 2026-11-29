@@ -45,6 +45,10 @@ public class AuthController {
     private final EmailVerificationService verification;
     private final LoginOtpService loginOtp;
     private final ObjectProvider<GoogleLoginSupport> google;
+    private final SessionAdmission admission;
+    private final BrowserTokens tokens;
+    @org.springframework.beans.factory.annotation.Value("${app.auth.email-codes-enabled:true}")
+    private boolean emailCodesEnabled = true;
 
     public AuthController(
             UserRepository users,
@@ -54,7 +58,8 @@ public class AuthController {
             SessionAuthenticationStrategy sessionStrategy,
             EmailVerificationService verification,
             LoginOtpService loginOtp,
-            ObjectProvider<GoogleLoginSupport> google) {
+            ObjectProvider<GoogleLoginSupport> google,
+            SessionAdmission admission, BrowserTokens tokens) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
@@ -63,6 +68,8 @@ public class AuthController {
         this.verification = verification;
         this.loginOtp = loginOtp;
         this.google = google;
+        this.admission = admission;
+        this.tokens = tokens;
     }
 
     @GetMapping("/csrf")
@@ -78,7 +85,16 @@ public class AuthController {
         }
         try {
             // Flush here so a concurrent registration's constraint failure is handled here.
-            verification.register(new AppUser(email, passwordEncoder.encode(body.password()), body.displayName().trim()));
+            if (body.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Choose a password no longer than 72 UTF-8 bytes."));
+            }
+            AppUser account = new AppUser(email, passwordEncoder.encode(body.password()), body.displayName().trim());
+            if (!emailCodesEnabled) {
+                users.saveAndFlush(account);
+                return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("verificationRequired", false,
+                        "message", "Account created. Sign in with your password."));
+            }
+            verification.register(account);
             return ResponseEntity.accepted().body(Map.of("email", email,
                     "message", "Enter the six-digit verification code sent to your email. It expires in 5 minutes."));
         } catch (DataIntegrityViolationException exception) {
@@ -104,6 +120,7 @@ public class AuthController {
                 new UsernamePasswordAuthenticationToken(body.email().trim().toLowerCase(java.util.Locale.ROOT), body.password()));
         log.info("Login password check completed in {} ms", (System.nanoTime() - passwordStarted) / 1_000_000);
         AppUser user = users.findByEmailIgnoreCase(authentication.getName()).orElseThrow();
+        if (!emailCodesEnabled) return ResponseEntity.ok(openSession(user, request, response));
         if (!user.isEmailVerified()) {
             verification.resend(user.getEmail());
             return ResponseEntity.accepted().body(Map.of("verificationRequired", true, "email", user.getEmail(),
@@ -120,12 +137,19 @@ public class AuthController {
     @PostMapping("/login/otp")
     Map<String, Object> finishLogin(@Valid @RequestBody LoginOtpRequest body,
             HttpServletRequest request, HttpServletResponse response) {
+        requireEmailCodes();
         HttpSession session = request.getSession(false);
         String challenge = session == null ? null : (String) session.getAttribute("LOGIN_OTP_CHALLENGE");
         AppUser user = loginOtp.confirm(challenge, body.code());
         if (session != null) session.removeAttribute("LOGIN_OTP_CHALLENGE");
+        return openSession(user, request, response);
+    }
+
+    private Map<String, Object> openSession(AppUser user, HttpServletRequest request, HttpServletResponse response) {
         Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities());
+        admission.revoke(request.getSession(false));
         sessionStrategy.onAuthentication(authentication, request, response);
+        tokens.start(user, request.getSession(true), response);
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
@@ -139,23 +163,27 @@ public class AuthController {
         GoogleLoginSupport support = google.getIfAvailable();
         HttpSession session = request.getSession(false);
         return Map.of("googleEnabled", support != null && support.enabled(),
-                "otpPending", session != null && session.getAttribute("LOGIN_OTP_CHALLENGE") != null);
+                "otpPending", emailCodesEnabled && session != null && session.getAttribute("LOGIN_OTP_CHALLENGE") != null,
+                "emailCodesEnabled", emailCodesEnabled);
     }
 
     @PostMapping("/verify-email")
     Map<String, String> verifyEmail(@Valid @RequestBody VerifyEmailRequest body) {
+        requireEmailCodes();
         verification.confirm(body.token());
         return Map.of("message", "Email verified. You can now log in.");
     }
 
     @PostMapping("/resend-verification")
     Map<String, String> resendVerification(@Valid @RequestBody ResendRequest body) {
+        requireEmailCodes();
         verification.resend(body.email().trim().toLowerCase(java.util.Locale.ROOT));
         return Map.of("message", "If this account needs verification, check your email for a code. Allow a minute before requesting another code.");
     }
 
     @PostMapping("/verify-email/otp")
     Map<String, String> verifyEmailCode(@Valid @RequestBody VerifyEmailCodeRequest body) {
+        requireEmailCodes();
         verification.confirmCode(body.email().trim().toLowerCase(java.util.Locale.ROOT), body.code());
         return Map.of("message", "Email verified. Log in with your password to receive your login code.");
     }
@@ -165,16 +193,34 @@ public class AuthController {
         return userView(users.findByEmailIgnoreCase(authentication.getName()).orElseThrow());
     }
 
+    @PostMapping("/refresh")
+    ResponseEntity<Void> refresh(Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
+        if (authentication == null || !(authentication.getPrincipal() instanceof AppUser user) ||
+                !tokens.rotate(user, request.getSession(false), request, response)) {
+            tokens.clear(response);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).header("Cache-Control", "no-store").build();
+        }
+        return ResponseEntity.noContent().header("Cache-Control", "no-store").build();
+    }
+
     @PostMapping("/logout")
-    Map<String, String> logout(HttpServletRequest request) {
+    Map<String, String> logout(HttpServletRequest request, HttpServletResponse response) {
         SecurityContextHolder.clearContext();
         HttpSession session = request.getSession(false);
-        if (session != null) session.invalidate();
+        if (session != null) {
+            admission.revoke(session);
+            session.invalidate();
+        }
+        tokens.clear(response);
         return Map.of("status", "signed_out");
     }
 
     private Map<String, Object> userView(AppUser user) {
-        return Map.of("id", user.getId(), "email", user.getEmail(), "displayName", user.getDisplayName());
+        return Map.of("id", user.getId(), "email", user.getEmail(), "displayName", user.getDisplayName(), "role", user.getRole());
+    }
+
+    private void requireEmailCodes() {
+        if (!emailCodesEnabled) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 
     @ExceptionHandler(DuplicateEmailException.class)

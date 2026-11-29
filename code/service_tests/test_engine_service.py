@@ -218,6 +218,24 @@ class HttpTests(unittest.TestCase):
 
 
 class SpawnedWorkerTests(unittest.TestCase):
+    def test_same_subject_has_only_one_active_evaluation(self):
+        runner = IsolatedEvaluator(timeout=0.8, worker=slow_worker)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            work = executor.submit(runner.evaluate, snapshot())
+            deadline = time.monotonic() + 0.5
+            while time.monotonic() < deadline:
+                with runner._subject_lock:
+                    admitted = snapshot()["subject_ref"] in runner._subjects
+                if admitted:
+                    break
+                time.sleep(0.01)
+            self.assertTrue(admitted)
+            with self.assertRaises(CapacityExhausted):
+                runner.evaluate(snapshot())
+            with self.assertRaises(EvaluationTimeout):
+                work.result(timeout=2)
+        self.assertFalse(runner._subjects)
+
     def test_real_spawn_matches_adapter_and_leaves_no_child_process(self):
         before = {p.pid for p in multiprocessing.active_children()}
         value = snapshot()
@@ -245,7 +263,7 @@ class SpawnedWorkerTests(unittest.TestCase):
             app = create_app()
         def request_one(index):
             value = snapshot(balance="50000.00" if index == 0 else "0.00")
-            # Identical subject/request/snapshot IDs must not cause cached financial results.
+            value["subject_ref"] = f"subject-{index}"
             with app.test_client() as client:
                 response = client.post(ENDPOINT, json=value, headers=HEADERS)
                 return response.status_code, response.json

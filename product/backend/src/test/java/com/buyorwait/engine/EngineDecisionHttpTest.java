@@ -104,7 +104,9 @@ class EngineDecisionHttpTest {
         var incomplete = a.send("POST", DECISIONS, purchase("15000.00"), 422);
         assertThat(incomplete.get("outcome").asText()).isEqualTo("inputs_incomplete");
         profile(a, "50000.00"); event(a, false); event(a, true);
-        a.send("PUT", FACTS+"/coverage", Map.of("expectedDebitsCompleteThrough", "2027-01-18", "confirmedByUser", true), 200);
+        a.send("PUT", FACTS+"/coverage", Map.of("expectedDebitsCompleteThrough", "2027-01-18", "confirmedByUser", true), 400);
+        a.send("PUT", FACTS+"/coverage", Map.of("expectedDebitsCompleteThrough", "2027-01-18", "confirmedByUser", true,
+                "weeklyEssentialAllowance", "0.00"), 200);
         assertThat(a.request("POST", DECISIONS, purchase("15000.00"), false).statusCode()).isEqualTo(403);
         String firstId = null;
         String[] amounts = {"15000.00", "25000.00", "100000.00"};
@@ -121,8 +123,8 @@ class EngineDecisionHttpTest {
         assertThat(a.send("GET", DECISIONS, null, 200).size()).isEqualTo(3);
         assertThat(b.send("GET", DECISIONS, null, 200).size()).isZero();
         b.send("GET", DECISIONS+"/"+firstId, null, 404);
-        a.send("POST", "/api/decisions/check", Map.of("itemName", "Synthetic legacy check", "amount", "1.00"), 200);
-        assertThat(a.send("GET", "/api/decisions", null, 200).size()).isEqualTo(1);
+        a.send("POST", "/api/decisions/check", Map.of("itemName", "Synthetic legacy check", "amount", "1.00"), 410);
+        assertThat(a.send("GET", "/api/decisions", null, 200).size()).isZero();
         profile(a, "49999.99");
         var historical = a.send("GET", DECISIONS+"/"+firstId, null, 200);
         assertThat(historical.at("/snapshot/profile/current_available_balance").asText()).isEqualTo("50000.00");

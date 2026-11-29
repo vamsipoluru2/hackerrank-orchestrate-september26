@@ -34,7 +34,7 @@ class FinancialSnapshotAssemblerTest {
         ReflectionTestUtils.setField(owner, "id", 17L);
         owner.updateProfile("INR", new BigDecimal("50000.99"), new BigDecimal("10000.00"));
         owner.confirmFinancialProfile(DAY, BALANCE_BASIS);
-        owner.confirmExpenseCoverage(DAY.plusDays(90), true);
+        owner.confirmExpenseCoverage(DAY.plusDays(90), true, BigDecimal.ZERO);
         when(users.findByEmailIgnoreCase(auth.getName())).thenReturn(Optional.of(owner));
         when(records.findSnapshotRecords(eq(17L), any(), any())).thenReturn(List.of());
     }
@@ -69,7 +69,7 @@ class FinancialSnapshotAssemblerTest {
         assertThatThrownBy(() -> first.snapshot().events().add(null)).isInstanceOf(UnsupportedOperationException.class);
         owner.updateProfile("INR", new BigDecimal("60000.99"), new BigDecimal("10000.00"));
         owner.confirmFinancialProfile(DAY, BALANCE_BASIS);
-        owner.confirmExpenseCoverage(DAY.plusDays(90), true);
+        owner.confirmExpenseCoverage(DAY.plusDays(90), true, BigDecimal.ZERO);
         assertThat(assembler.assemble(auth, input()).inputFingerprint()).isNotEqualTo(first.inputFingerprint());
     }
     @Test void legacyDefaultsAreUnknownRatherThanZeroConfirmed() {
@@ -79,6 +79,29 @@ class FinancialSnapshotAssemblerTest {
         assertThat(prepared.missingInputs()).extracting(EngineContracts.FieldIssue::path).contains(
                 "profile.current_available_balance", "profile.minimum_balance_to_keep", "profile.balance_as_of_date",
                 "profile.balance_basis", "coverage.confirmed_by_user");
+    }
+    @Test void confirmedEssentialAllowanceReservesEveryForecastWeekOnce() {
+        owner.confirmExpenseCoverage(DAY.plusDays(90), true, new BigDecimal("28.75"));
+        var snapshot = assembler.assemble(auth, input()).snapshot();
+        assertThat(snapshot.events()).hasSize(13).allSatisfy(event -> {
+            assertThat(event.direction()).isEqualTo("debit");
+            assertThat(event.amount().value()).isEqualByComparingTo("28.75");
+            assertThat(event.includedInOpeningBalance()).isFalse();
+        });
+        assertThat(snapshot.events().getFirst().settlementDate()).isEqualTo(DAY);
+        assertThat(snapshot.events().getLast().settlementDate()).isEqualTo(DAY.plusDays(84));
+    }
+    @Test void missingEssentialAllowanceRequiresClarificationEvenOnPreviouslyConfirmedCoverage() {
+        owner.confirmExpenseCoverage(DAY.plusDays(90), true);
+        var incomplete = assembler.assemble(auth, input());
+        assertThat(incomplete.outcome()).isEqualTo("inputs_incomplete");
+        assertThat(incomplete.snapshot()).isNull();
+        assertThat(incomplete.missingInputs()).contains(
+                new EngineContracts.FieldIssue("coverage.weekly_essential_allowance", "confirm_allowance_or_explicit_zero"));
+        owner.confirmExpenseCoverage(DAY.plusDays(90), true, BigDecimal.ZERO);
+        var confirmed = assembler.assemble(auth, input());
+        assertThat(confirmed.ready()).isTrue();
+        assertThat(confirmed.snapshot().events()).isEmpty();
     }
     @Test void legacyEventMetadataIsNotInferredFromDueDateOrStatus() {
         FinancialRecord legacy = new FinancialRecord(owner, RecordKind.INCOME, "Salary label alone is not proof",
@@ -93,14 +116,14 @@ class FinancialSnapshotAssemblerTest {
     @Test void changedObservationRequiresReconfirmingInclusionEvenOnSameDate() {
         FinancialRecord row = row(31);
         owner.confirmFinancialProfile(DAY, BALANCE_BASIS);
-        owner.confirmExpenseCoverage(DAY.plusDays(90), true);
+        owner.confirmExpenseCoverage(DAY.plusDays(90), true, BigDecimal.ZERO);
         when(records.findSnapshotRecords(eq(17L), any(), any())).thenReturn(List.of(row));
         assertThat(assembler.assemble(auth, input()).missingInputs()).extracting(EngineContracts.FieldIssue::path)
                 .contains("records[31].included_in_opening_balance");
     }
     @Test void incompleteCoverageAndStaleBalanceReturnFieldSpecificIssues() {
         owner.confirmFinancialProfile(DAY.minusDays(1), BALANCE_BASIS);
-        owner.confirmExpenseCoverage(DAY.plusDays(89), true);
+        owner.confirmExpenseCoverage(DAY.plusDays(89), true, BigDecimal.ZERO);
         assertThat(assembler.assemble(auth, input()).missingInputs()).extracting(EngineContracts.FieldIssue::path)
                 .contains("profile.balance_as_of_date", "coverage.expected_debits_complete_through");
     }

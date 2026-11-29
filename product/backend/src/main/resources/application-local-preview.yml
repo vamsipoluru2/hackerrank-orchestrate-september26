@@ -1,0 +1,9 @@
+server:
+  address: 127.0.0.1
+app:
+  auth:
+    email-codes-enabled: false
+management:
+  health:
+    mail:
+      enabled: false

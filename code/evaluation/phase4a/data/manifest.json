@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "holdout_policy": "Score only once at final verification.",
+  "splits": {
+    "development": {
+      "file": "development.jsonl",
+      "sha256": "b1a2c120df2c63b0a63d328d833367e8d25d8738dd3522f6649f8953e74fbda4",
+      "cases": 80,
+      "families": [
+        "stable-payroll",
+        "irregular-groceries",
+        "variable-work-income",
+        "confirmed-salary-deadline",
+        "pending-bonus-refund",
+        "salary-increase",
+        "salary-stop-resume",
+        "evidence-as-of",
+        "duplicate-payroll",
+        "separate-same-category-debits",
+        "rent-amendment",
+        "cancelled-replaced-obligation",
+        "internal-transfer-refund",
+        "debit-before-salary",
+        "required-information",
+        "reserve-minor-unit",
+        "partial-deadline",
+        "installment-deadline",
+        "permitted-savings",
+        "dated-fx"
+      ]
+    },
+    "holdout": {
+      "file": "holdout.jsonl",
+      "sha256": "50d0f8fee419817f6b25ca453e5cd568913130f366876afb9a81947ea2719e55",
+      "cases": 40,
+      "families": [
+        "horizon-edge",
+        "household-streams",
+        "settled-authorization",
+        "irregular-household-essentials",
+        "web-credit-classification",
+        "competing-offers",
+        "competing-savings",
+        "explicit-daily-netting",
+        "missing-dated-fx",
+        "opening-reconciliation"
+      ]
+    }
+  }
+}

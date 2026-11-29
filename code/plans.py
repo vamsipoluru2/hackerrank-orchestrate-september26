@@ -62,10 +62,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, ROUND_CEILING
 from typing import Dict, List, Optional, Tuple
 
-from data_loader import PaymentOption, Request
+from data_loader import PaymentOption, Profile, Request
 from events import CashFlow, RecurringSeries, UserFinancials
 from fx import FxConverter
 from simulate import (
@@ -190,6 +190,34 @@ def _apply_changes_to_future_flows(
     return out
 
 
+def spending_change_ineligibility(profile: Profile, series: RecurringSeries, kind: str) -> Optional[str]:
+    if series.category in profile.expense_categories_to_protect:
+        return f"category {series.category} is protected"
+    if series.direction != "debit":
+        return "only recurring expenses can be changed"
+    if kind == "stop":
+        if series.flexibility not in ("stoppable", "reducible_or_stoppable"):
+            return "expense cannot be stopped"
+        if series.category not in profile.expense_categories_user_is_willing_to_stop:
+            return f"user is not willing to stop category {series.category}"
+    elif kind == "reduce_to":
+        if series.flexibility not in ("reducible", "reducible_or_stoppable"):
+            return "expense cannot be reduced"
+        if series.category not in profile.expense_categories_user_is_willing_to_reduce:
+            return f"user is not willing to reduce category {series.category}"
+        if series.minimum_allowed_amount is None or not 0 <= series.minimum_allowed_amount < series.typical_amount:
+            return "expense has no valid reduction minimum"
+    else:
+        return f"unknown spending change {kind}"
+    return None
+
+
+def minimum_reduced_amount(series: RecurringSeries, profile: Profile, fx: FxConverter, on_date: date) -> Decimal:
+    # A displayed reduction must still meet the minimum after conversion to minor units.
+    return fx.convert(series.minimum_allowed_amount, series.currency, profile.home_currency,
+                      on_date).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
+
+
 def _candidate_change_actions(
     financials: UserFinancials, fx: FxConverter, as_of_date: date
 ) -> List[Tuple[SpendingChange, Decimal]]:
@@ -199,25 +227,17 @@ def _candidate_change_actions(
     profile = financials.profile
     actions: List[Tuple[SpendingChange, Decimal]] = []
     for s in financials.regular_series:
-        can_stop = (
-            s.flexibility in ("stoppable", "reducible_or_stoppable")
-            and s.category in profile.expense_categories_user_is_willing_to_stop
-        )
-        can_reduce = (
-            s.flexibility in ("reducible", "reducible_or_stoppable")
-            and s.category in profile.expense_categories_user_is_willing_to_reduce
-            and s.minimum_allowed_amount is not None
-            and s.minimum_allowed_amount < s.typical_amount
-        )
+        can_stop = spending_change_ineligibility(profile, s, "stop") is None
+        can_reduce = spending_change_ineligibility(profile, s, "reduce_to") is None
+        if not (can_stop or can_reduce):
+            continue
         home_amount = fx.convert(s.typical_amount, s.currency, profile.home_currency, as_of_date)
         if can_stop:
             actions.append((SpendingChange("stop", s.last_occurrence_event_id), home_amount))
         if can_reduce:
-            new_home = fx.convert(s.minimum_allowed_amount, s.currency, profile.home_currency, as_of_date)
-            freed = home_amount - new_home
-            actions.append(
-                (SpendingChange("reduce_to", s.last_occurrence_event_id, new_home), freed)
-            )
+            new_home = minimum_reduced_amount(s, profile, fx, as_of_date)
+            if new_home < home_amount:
+                actions.append((SpendingChange("reduce_to", s.last_occurrence_event_id, new_home), home_amount - new_home))
     actions.sort(key=lambda pair: pair[1])
     return actions
 
@@ -265,6 +285,7 @@ def find_minimal_spending_changes(
             timeline.starting_balance,
             timeline.minimum_balance_to_keep,
             modified_flows,
+            debits_before_credits=timeline.debits_before_credits,
         )
         return is_payment_schedule_safe(modified_timeline, payments_to_rescue)
 
@@ -349,7 +370,8 @@ def generate_candidate_plans(
                 )
 
         # --- full_payment later (wait) --------------------------------------
-        if base_earliest_full_date is not None and base_earliest_full_date > request.request_date:
+        if (base_earliest_full_date is not None and base_earliest_full_date > request.request_date
+                and is_payment_schedule_safe(timeline, [(base_earliest_full_date, request.requested_amount)])):
             plans.append(
                 Plan(
                     method="wait",

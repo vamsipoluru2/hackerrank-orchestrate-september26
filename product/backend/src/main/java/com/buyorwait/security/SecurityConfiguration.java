@@ -23,6 +23,15 @@ import org.springframework.security.web.authentication.session.SessionAuthentica
 @Configuration
 public class SecurityConfiguration {
     @Bean
+    SessionAdmission sessionAdmission(ObjectProvider<org.springframework.jdbc.core.JdbcTemplate> database,
+                                      ObjectProvider<org.springframework.transaction.PlatformTransactionManager> manager) {
+        return new SessionAdmission(database, manager);
+    }
+    @Bean
+    BrowserTokens browserTokens(SessionAdmission admission, org.springframework.core.env.Environment environment) {
+        return new BrowserTokens(admission, environment);
+    }
+    @Bean
     UserDetailsService userDetailsService(UserRepository users) {
         return email -> users.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new org.springframework.security.core.userdetails.UsernameNotFoundException("Account not found"));
@@ -57,9 +66,11 @@ public class SecurityConfiguration {
     }
 
     @Bean
-    CookieCsrfTokenRepository csrfTokenRepository() {
-        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+    CookieCsrfTokenRepository csrfTokenRepository(org.springframework.core.env.Environment environment) {
+        CookieCsrfTokenRepository repository = new CookieCsrfTokenRepository();
         repository.setCookiePath("/");
+        repository.setCookieCustomizer(cookie -> cookie.sameSite("Lax").secure(
+                environment.getProperty("server.servlet.session.cookie.secure", Boolean.class, false)));
         return repository;
     }
 
@@ -69,15 +80,28 @@ public class SecurityConfiguration {
             DaoAuthenticationProvider provider,
             SecurityContextRepository contextRepository,
             CookieCsrfTokenRepository csrfRepository,
-            ObjectProvider<GoogleLoginSupport> googleProvider) throws Exception {
+            ObjectProvider<GoogleLoginSupport> googleProvider,
+            SessionAdmission admission,
+            BrowserTokens tokens,
+            org.springframework.core.env.Environment environment) throws Exception {
+        if (!environment.getProperty("app.auth.email-codes-enabled", Boolean.class, true) &&
+                (!environment.acceptsProfiles(org.springframework.core.env.Profiles.of("local-preview")) ||
+                 !"127.0.0.1".equals(environment.getProperty("server.address")))) {
+            throw new IllegalStateException("Password-only preview requires the local-preview profile and loopback binding.");
+        }
         http.authenticationProvider(provider)
+                .addFilterAfter(new AuthBoundaryFilter(admission, tokens), org.springframework.security.web.csrf.CsrfFilter.class)
                 .securityContext(context -> context.securityContextRepository(contextRepository))
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfRepository)
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/csrf", "/api/auth/register", "/api/auth/login", "/api/auth/login/otp", "/api/auth/options", "/api/auth/verify-email", "/api/auth/verify-email/otp", "/api/auth/resend-verification", "/api/oauth2/authorization/**", "/api/login/oauth2/code/**", "/actuator/health/**", "/v3/api-docs/**", "/docs/**", "/swagger-ui/**").permitAll()
+                        .requestMatchers(AuthBoundaryFilter.PUBLIC_AUTH.toArray(String[]::new)).permitAll()
+                        .requestMatchers("/api/oauth2/authorization/**", "/api/login/oauth2/code/**", "/actuator/health/**").permitAll()
+                        .requestMatchers("/api/admin/**", "/actuator/**", "/v3/api-docs/**", "/docs/**", "/swagger-ui/**").hasRole("ADMIN")
+                        .requestMatchers("/api/**").hasAnyRole("USER", "ADMIN")
                         .anyRequest().authenticated())
+                .logout(logout -> logout.disable())
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable());
         GoogleLoginSupport google = googleProvider.getIfAvailable();

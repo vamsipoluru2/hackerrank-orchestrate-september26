@@ -63,7 +63,11 @@ public final class EngineContracts {
                         LocalDate settlementDate, String cashState, String confirmation,
                         Boolean includedInOpeningBalance, String incomeKind) {}
     public record Purchase(String itemName, LocalDate requestDate, Money requestedAmount,
-                           LocalDate desiredCompletionDate) {}
+                           LocalDate desiredCompletionDate, String planningGoal) {
+        public Purchase(String itemName, LocalDate requestDate, Money requestedAmount, LocalDate desiredCompletionDate) {
+            this(itemName, requestDate, requestedAmount, desiredCompletionDate, null);
+        }
+    }
 
     public enum Outcome {
         @JsonProperty("completed") COMPLETED,
@@ -91,9 +95,17 @@ public final class EngineContracts {
                                 List<String> excludedEventIds) {}
     public record FieldIssue(String path, String reason) {}
     public record Problem(String code, String message, List<FieldIssue> fields) {}
+    public record PlannerChoice(String choice, LocalDate paymentDate, String source) {}
     public record Response(String schemaVersion, String engineVersion, String requestId, String snapshotId,
                            Outcome outcome, LocalDate forecastEndDate,
                            @JsonInclude(JsonInclude.Include.ALWAYS) Decision decision,
                            List<String> limitations, List<String> warnings, Normalization normalization,
-                           Problem error) {}
+                           Problem error, PlannerChoice planner) {
+        public Response(String schemaVersion, String engineVersion, String requestId, String snapshotId,
+                        Outcome outcome, LocalDate forecastEndDate, Decision decision, List<String> limitations,
+                        List<String> warnings, Normalization normalization, Problem error) {
+            this(schemaVersion, engineVersion, requestId, snapshotId, outcome, forecastEndDate, decision,
+                    limitations, warnings, normalization, error, null);
+        }
+    }
 }

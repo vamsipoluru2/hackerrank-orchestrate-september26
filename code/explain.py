@@ -15,6 +15,7 @@ touch any financial-calculation code.
 
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
 from typing import List, Optional
 
@@ -46,11 +47,20 @@ def generate_explanation(
     financials: UserFinancials,
     plan: Optional[Plan],
     base_amount_safe_to_pay: Decimal,
+    *,
+    missed_deadline: bool = False,
+    full_payment_date: Optional[date] = None,
 ) -> str:
     currency = profile.home_currency
     min_bal = _fmt_money(profile.minimum_balance_to_keep, currency)
 
     if plan is None:
+        if missed_deadline:
+            deadline = request.desired_completion_date
+            explanation = f"No safe eligible plan completes the request by {deadline.isoformat()}."
+            if full_payment_date is not None and full_payment_date > deadline:
+                explanation += f" The earliest financially safe date for full payment is {full_payment_date.isoformat()}."
+            return explanation
         if base_amount_safe_to_pay > 0:
             return (
                 f"Do not proceed with the {_fmt_money(request.requested_amount, currency)} request. "

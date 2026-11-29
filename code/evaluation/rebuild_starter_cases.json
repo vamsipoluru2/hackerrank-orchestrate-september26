@@ -1,0 +1,357 @@
+{
+  "description": "Synthetic acceptance cases for rebuilding the Buy or Wait? website's full-payment planner. All amounts are decimal strings. For each case, send only snapshot to the engine and check the listed subset in expected. Dates and amounts are fictional.",
+  "cases": [
+    {
+      "id": "buy-at-reserve",
+      "reason": "30,000 minus the 15,000 purchase and 5,000 bill leaves exactly the 10,000 reserve.",
+      "snapshot": {
+        "schema_version": "1.0",
+        "capability": "structured_full_payment_v1",
+        "request_id": "request-buy-at-reserve",
+        "snapshot_id": "snapshot-buy-at-reserve",
+        "subject_ref": "subject-buy-at-reserve",
+        "assembled_at": "2026-11-28T09:00:00Z",
+        "profile": {
+          "home_currency": "INR",
+          "current_available_balance": "30000.00",
+          "minimum_balance_to_keep": "10000.00",
+          "balance_as_of_date": "2026-11-28",
+          "balance_basis": "settled_cash_excluding_unsettled_debits"
+        },
+        "coverage": {
+          "expected_debits_complete_through": "2027-02-26",
+          "confirmed_by_user": true,
+          "recurrence_inference": false
+        },
+        "events": [
+          {
+            "event_id": "bill",
+            "description": "Scheduled essential bill",
+            "direction": "debit",
+            "amount": "5000.00",
+            "currency": "INR",
+            "settlement_date": "2026-12-01",
+            "cash_state": "scheduled",
+            "confirmation": "confirmed",
+            "included_in_opening_balance": false
+          }
+        ],
+        "purchase": {
+          "item_name": "Laptop",
+          "request_date": "2026-11-28",
+          "requested_amount": "15000.00",
+          "desired_completion_date": "2026-12-28",
+          "planning_goal": "earliest"
+        }
+      },
+      "expected": {
+        "outcome": "completed",
+        "decision": {
+          "affordability_status": "affordable_now",
+          "recommended_payment_method": "full_payment",
+          "amount_safe_to_pay": "15000.00",
+          "earliest_date_for_full_payment": "2026-11-28",
+          "payment_plan": [
+            {
+              "date": "2026-11-28",
+              "amount": "15000.00"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "one-paisa-short",
+      "reason": "Paying the full 15,000 would leave 9,999.99 after the bill, one paisa under the reserve.",
+      "snapshot": {
+        "schema_version": "1.0",
+        "capability": "structured_full_payment_v1",
+        "request_id": "request-one-paisa-short",
+        "snapshot_id": "snapshot-one-paisa-short",
+        "subject_ref": "subject-one-paisa-short",
+        "assembled_at": "2026-11-28T09:00:00Z",
+        "profile": {
+          "home_currency": "INR",
+          "current_available_balance": "29999.99",
+          "minimum_balance_to_keep": "10000.00",
+          "balance_as_of_date": "2026-11-28",
+          "balance_basis": "settled_cash_excluding_unsettled_debits"
+        },
+        "coverage": {
+          "expected_debits_complete_through": "2027-02-26",
+          "confirmed_by_user": true,
+          "recurrence_inference": false
+        },
+        "events": [
+          {
+            "event_id": "bill",
+            "description": "Scheduled essential bill",
+            "direction": "debit",
+            "amount": "5000.00",
+            "currency": "INR",
+            "settlement_date": "2026-12-01",
+            "cash_state": "scheduled",
+            "confirmation": "confirmed",
+            "included_in_opening_balance": false
+          }
+        ],
+        "purchase": {
+          "item_name": "Laptop",
+          "request_date": "2026-11-28",
+          "requested_amount": "15000.00",
+          "desired_completion_date": "2026-12-28",
+          "planning_goal": "earliest"
+        }
+      },
+      "expected": {
+        "outcome": "completed",
+        "decision": {
+          "affordability_status": "not_affordable",
+          "recommended_payment_method": "not_recommended",
+          "amount_safe_to_pay": "14999.99",
+          "earliest_date_for_full_payment": null,
+          "payment_plan": []
+        }
+      }
+    },
+    {
+      "id": "wait-for-confirmed-payday",
+      "reason": "The bill leaves 10,000. After salary settles on December 5, the purchase leaves 15,000.",
+      "snapshot": {
+        "schema_version": "1.0",
+        "capability": "structured_full_payment_v1",
+        "request_id": "request-wait-for-confirmed-payday",
+        "snapshot_id": "snapshot-wait-for-confirmed-payday",
+        "subject_ref": "subject-wait-for-confirmed-payday",
+        "assembled_at": "2026-11-28T09:00:00Z",
+        "profile": {
+          "home_currency": "INR",
+          "current_available_balance": "12000.00",
+          "minimum_balance_to_keep": "10000.00",
+          "balance_as_of_date": "2026-11-28",
+          "balance_basis": "settled_cash_excluding_unsettled_debits"
+        },
+        "coverage": {
+          "expected_debits_complete_through": "2027-02-26",
+          "confirmed_by_user": true,
+          "recurrence_inference": false
+        },
+        "events": [
+          {
+            "event_id": "bill",
+            "description": "Scheduled essential bill",
+            "direction": "debit",
+            "amount": "2000.00",
+            "currency": "INR",
+            "settlement_date": "2026-12-01",
+            "cash_state": "scheduled",
+            "confirmation": "confirmed",
+            "included_in_opening_balance": false
+          },
+          {
+            "event_id": "salary",
+            "description": "Confirmed salary",
+            "direction": "credit",
+            "amount": "20000.00",
+            "currency": "INR",
+            "settlement_date": "2026-12-05",
+            "cash_state": "scheduled",
+            "confirmation": "confirmed",
+            "included_in_opening_balance": false,
+            "income_kind": "salary"
+          }
+        ],
+        "purchase": {
+          "item_name": "Laptop",
+          "request_date": "2026-11-28",
+          "requested_amount": "15000.00",
+          "desired_completion_date": "2026-12-28",
+          "planning_goal": "earliest"
+        }
+      },
+      "expected": {
+        "outcome": "completed",
+        "decision": {
+          "affordability_status": "affordable_later",
+          "recommended_payment_method": "wait",
+          "amount_safe_to_pay": "0.00",
+          "earliest_date_for_full_payment": "2026-12-05",
+          "payment_plan": [
+            {
+              "date": "2026-12-05",
+              "amount": "15000.00"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "pending-bonus",
+      "reason": "The pending bonus is excluded. The bill uses up the 2,000 above the reserve.",
+      "snapshot": {
+        "schema_version": "1.0",
+        "capability": "structured_full_payment_v1",
+        "request_id": "request-pending-bonus",
+        "snapshot_id": "snapshot-pending-bonus",
+        "subject_ref": "subject-pending-bonus",
+        "assembled_at": "2026-11-28T09:00:00Z",
+        "profile": {
+          "home_currency": "INR",
+          "current_available_balance": "12000.00",
+          "minimum_balance_to_keep": "10000.00",
+          "balance_as_of_date": "2026-11-28",
+          "balance_basis": "settled_cash_excluding_unsettled_debits"
+        },
+        "coverage": {
+          "expected_debits_complete_through": "2027-02-26",
+          "confirmed_by_user": true,
+          "recurrence_inference": false
+        },
+        "events": [
+          {
+            "event_id": "bill",
+            "description": "Scheduled essential bill",
+            "direction": "debit",
+            "amount": "2000.00",
+            "currency": "INR",
+            "settlement_date": "2026-12-01",
+            "cash_state": "scheduled",
+            "confirmation": "confirmed",
+            "included_in_opening_balance": false
+          },
+          {
+            "event_id": "bonus",
+            "description": "Expected bonus",
+            "direction": "credit",
+            "amount": "20000.00",
+            "currency": "INR",
+            "settlement_date": "2026-12-05",
+            "cash_state": "pending",
+            "confirmation": "unconfirmed",
+            "included_in_opening_balance": false,
+            "income_kind": "bonus"
+          }
+        ],
+        "purchase": {
+          "item_name": "Laptop",
+          "request_date": "2026-11-28",
+          "requested_amount": "15000.00",
+          "desired_completion_date": "2026-12-28",
+          "planning_goal": "earliest"
+        }
+      },
+      "expected": {
+        "outcome": "completed",
+        "decision": {
+          "affordability_status": "not_affordable",
+          "recommended_payment_method": "not_recommended",
+          "amount_safe_to_pay": "0.00",
+          "earliest_date_for_full_payment": null,
+          "payment_plan": []
+        }
+      }
+    },
+    {
+      "id": "same-day-debit-before-salary",
+      "reason": "The debit drops the balance to 8,000 before the same-day salary, so the forecast already breaches the reserve.",
+      "snapshot": {
+        "schema_version": "1.0",
+        "capability": "structured_full_payment_v1",
+        "request_id": "request-same-day-debit-before-salary",
+        "snapshot_id": "snapshot-same-day-debit-before-salary",
+        "subject_ref": "subject-same-day-debit-before-salary",
+        "assembled_at": "2026-11-28T09:00:00Z",
+        "profile": {
+          "home_currency": "INR",
+          "current_available_balance": "12000.00",
+          "minimum_balance_to_keep": "10000.00",
+          "balance_as_of_date": "2026-11-28",
+          "balance_basis": "settled_cash_excluding_unsettled_debits"
+        },
+        "coverage": {
+          "expected_debits_complete_through": "2027-02-26",
+          "confirmed_by_user": true,
+          "recurrence_inference": false
+        },
+        "events": [
+          {
+            "event_id": "bill",
+            "description": "Scheduled essential bill",
+            "direction": "debit",
+            "amount": "4000.00",
+            "currency": "INR",
+            "settlement_date": "2026-12-05",
+            "cash_state": "scheduled",
+            "confirmation": "confirmed",
+            "included_in_opening_balance": false
+          },
+          {
+            "event_id": "salary",
+            "description": "Confirmed salary",
+            "direction": "credit",
+            "amount": "20000.00",
+            "currency": "INR",
+            "settlement_date": "2026-12-05",
+            "cash_state": "scheduled",
+            "confirmation": "confirmed",
+            "included_in_opening_balance": false,
+            "income_kind": "salary"
+          }
+        ],
+        "purchase": {
+          "item_name": "Laptop",
+          "request_date": "2026-11-28",
+          "requested_amount": "15000.00",
+          "desired_completion_date": "2026-12-28",
+          "planning_goal": "earliest"
+        }
+      },
+      "expected": {
+        "outcome": "completed",
+        "decision": {
+          "affordability_status": "not_affordable",
+          "recommended_payment_method": "not_recommended",
+          "amount_safe_to_pay": "0.00",
+          "earliest_date_for_full_payment": null,
+          "payment_plan": []
+        }
+      }
+    },
+    {
+      "id": "coverage-unconfirmed",
+      "reason": "The user has not confirmed that the 90-day expense list is complete.",
+      "snapshot": {
+        "schema_version": "1.0",
+        "capability": "structured_full_payment_v1",
+        "request_id": "request-coverage-unconfirmed",
+        "snapshot_id": "snapshot-coverage-unconfirmed",
+        "subject_ref": "subject-coverage-unconfirmed",
+        "assembled_at": "2026-11-28T09:00:00Z",
+        "profile": {
+          "home_currency": "INR",
+          "current_available_balance": "30000.00",
+          "minimum_balance_to_keep": "10000.00",
+          "balance_as_of_date": "2026-11-28",
+          "balance_basis": "settled_cash_excluding_unsettled_debits"
+        },
+        "coverage": {
+          "expected_debits_complete_through": "2027-02-26",
+          "confirmed_by_user": false,
+          "recurrence_inference": false
+        },
+        "events": [],
+        "purchase": {
+          "item_name": "Laptop",
+          "request_date": "2026-11-28",
+          "requested_amount": "15000.00",
+          "desired_completion_date": "2026-12-28",
+          "planning_goal": "earliest"
+        }
+      },
+      "expected": {
+        "outcome": "inputs_incomplete",
+        "decision": null
+      }
+    }
+  ]
+}

@@ -33,7 +33,7 @@ import argparse
 import csv
 import sys
 from dataclasses import replace
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_DOWN, ROUND_HALF_UP
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -43,15 +43,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vision_extraction
 from data_loader import Dataset, PaymentOption, Profile, Request, load_dataset
 from events import (
+    IRREGULAR_ESSENTIAL_CATEGORIES,
     UserFinancials,
     build_user_financials,
     deduplicate_recurring_projections,
+    project_protected_spending,
     project_recurring_cashflows,
+    reconcile_internal_transfers,
 )
 from explain import generate_explanation
-from facts import apply_facts_to_flows
+from facts import apply_facts_to_flows, evidence_time
 from fx import FxConverter
-from message_extraction import get_message_facts
+from message_extraction import confirms_same_wallet_transfer, get_message_facts
 from plans import Plan, SpendingChange, choose_best_plan, generate_candidate_plans
 from simulate import (
     Timeline,
@@ -133,28 +136,55 @@ def decide_for_request(
     projected = project_recurring_cashflows(financials, fx, request.request_date, window_end)
     future_flows = future_ledger + projected
 
-    # Phase 2B/2C/2D: extract this user's message facts, resolve conflicts,
-    # and merge them into the projected cash flows. Nothing below this line
-    # (simulate.py, plans.py) changed from Phase 1 -- the LLM/rule-based
-    # extraction layer only ever supplies CashFlow-shaped evidence into the
-    # same deterministic pipeline.
+    # A date-only CSV request has no within-day ordering. Only notices known
+    # by the start of that UTC day may affect the forecast or enter conflict resolution.
+    cutoff = datetime.combine(request.request_date, time.min, timezone.utc)
     message_facts = []
+    transfer_notices = {}
     for msg in dataset.messages_by_user.get(request.user_id, []):
-        message_facts.extend(get_message_facts(msg))
+        if msg.request_id and msg.request_id != request.request_id:
+            continue
+        available = evidence_time(msg.sent_at)
+        if available is not None and available <= cutoff:
+            message_facts.extend(get_message_facts(msg))
+            if msg.related_event_id and msg.source_type in {"bank", "financial_service"}:
+                previous = transfer_notices.get(msg.related_event_id)
+                confirmed = confirms_same_wallet_transfer(msg)
+                if previous is None or available > previous[0] or (available == previous[0] and not confirmed):
+                    transfer_notices[msg.related_event_id] = (available, confirmed)
     future_flows = apply_facts_to_flows(
         message_facts, future_flows, financials.regular_series,
         request.request_date, window_end, profile.home_currency, fx,
+        known_ledger=financials.ledger_cashflows_by_event_id,
     )
-    # A scheduled/pending ledger row can already represent the next occurrence
-    # of a detected recurring series, even when its description differs. Keep
-    # the real future ledger flow and suppress only the matching recurring
-    # projection by exact date, category, and debit/credit direction.
+    future_flows = reconcile_internal_transfers(
+        future_flows, dataset.events_by_user.get(request.user_id, ()),
+        {event_id: confirmed for event_id, (_, confirmed) in transfer_notices.items()},
+    )
+    # Keep a known ledger payment and remove the forecast occurrence it represents.
     future_flows = deduplicate_recurring_projections(
         future_flows, request.request_date, window_end,
+        debit_anchors=financials.linked_recurring_debit_anchors,
     )
+    future_flows += project_protected_spending(financials, future_flows, request.request_date, window_end)
 
     payment_options = dataset.payment_options_by_request.get(request.request_id, [])
-    return calculate_decision(request, financials, future_flows, payment_options, fx).to_csv_row()
+    row = calculate_decision(request, financials, future_flows, payment_options, fx,
+                             debits_before_credits=True, require_completion_by_deadline=True).to_csv_row()
+    protected = profile.expense_categories_to_protect & IRREGULAR_ESSENTIAL_CATEGORIES
+    estimated = protected & financials.variable_category_rate.keys()
+    unestimated = protected - estimated
+    notes = []
+    if unestimated:
+        categories = " and ".join(sorted(unestimated))
+        notes.append(f"Confirm additional protected {categories} costs before using this amount or any listed schedule. "
+                     "The result is conditional on verified expense coverage.")
+    if estimated:
+        categories = " and ".join(sorted(estimated))
+        notes.append(f"The forecast includes an estimated allowance for protected {categories} based on recent records.")
+    if notes:
+        row["decision_explanation"] = " ".join([*notes, row["decision_explanation"]])
+    return row
 
 
 

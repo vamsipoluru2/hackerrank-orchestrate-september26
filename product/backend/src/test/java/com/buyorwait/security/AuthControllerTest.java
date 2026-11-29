@@ -41,6 +41,7 @@ class AuthControllerTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired PasswordEncoder encoder;
+    @Autowired AuthController controller;
     @MockitoBean UserRepository users;
     @MockitoBean VerificationMailer mailer;
     @MockitoBean LoginOtpService loginOtp;
@@ -80,6 +81,24 @@ class AuthControllerTest {
                 .andExpect(status().isAccepted()).andExpect(jsonPath("$.email").value(email))
                 .andExpect(jsonPath("$.password").doesNotExist());
         verify(users).existsByEmailIgnoreCase(email);
+    }
+
+    @Test
+    void previewRegistrationAndPasswordSignInDoNotSendCodes() throws Exception {
+        ReflectionTestUtils.setField(controller, "emailCodesEnabled", false);
+        try {
+            when(users.findByEmailIgnoreCase(email)).thenReturn(Optional.of(stored));
+            mvc.perform(post("/api/auth/register").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                            .content(registration(email)))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.verificationRequired").value(false));
+            mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                            .content(login(email, password)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email))
+                    .andExpect(jsonPath("$.otpRequired").doesNotExist());
+            verifyNoInteractions(mailer, loginOtp);
+        } finally {
+            ReflectionTestUtils.setField(controller, "emailCodesEnabled", true);
+        }
     }
 
     @Test

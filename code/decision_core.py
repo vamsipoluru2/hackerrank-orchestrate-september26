@@ -14,7 +14,8 @@ from data_loader import Profile, Request, PaymentOption
 from events import CashFlow, UserFinancials
 from explain import generate_explanation
 from fx import FxConverter
-from plans import Plan, SpendingChange, generate_candidate_plans, choose_best_plan
+from plans import (Plan, SpendingChange, generate_candidate_plans, choose_best_plan,
+                   minimum_reduced_amount, spending_change_ineligibility)
 from simulate import (build_timeline, amount_safe_to_pay as compute_amount_safe_to_pay,
                       earliest_date_for_full_payment as compute_earliest_full_date)
 
@@ -135,6 +136,9 @@ def validate_row(
     financials: UserFinancials,
     payment_options: List[PaymentOption],
     best: Optional[Plan],
+    *,
+    require_completion_by_deadline: bool = True,
+    fx: Optional[FxConverter] = None,
 ) -> None:
     rid = request.request_id
 
@@ -211,6 +215,9 @@ def validate_row(
         if dates != sorted(dates):
             raise RowValidationError(f"{rid}: payment_plan dates not chronological")
         last_date = datetime.strptime(dates[-1], "%Y-%m-%d").date()
+        if ((require_completion_by_deadline or method == "partial_payment")
+                and last_date > request.desired_completion_date):
+            raise RowValidationError(f"{rid}: {method} must finish by desired_completion_date")
 
         # --- partial_payment exact two-leg structure (item 1, CRITICAL) -------
         if method == "partial_payment":
@@ -233,8 +240,6 @@ def validate_row(
                 )
             if not (Decimal(0) < amt0 < request.requested_amount):
                 raise RowValidationError(f"{rid}: partial_payment's first leg must be strictly between 0 and requested_amount")
-            if last_date > request.desired_completion_date:
-                raise RowValidationError(f"{rid}: partial_payment must finish by desired_completion_date")
 
         # --- installments must exactly match a supplied option (item 10) ------
         elif method == "installments":
@@ -254,8 +259,7 @@ def validate_row(
                     f"supplied option {best.payment_option_id}'s schedule {expected}"
                 )
 
-        # --- deadline (soft rule elsewhere, hard only for partial_payment above,
-        # but every method's plan must still land within the 90-day forecast) --
+        # Every method must still land within the 90-day forecast.
         if last_date > request.request_date + timedelta(days=90):
             raise RowValidationError(f"{rid}: payment_plan extends beyond the 90-day forecast window")
 
@@ -269,8 +273,9 @@ def validate_row(
         seen_events = set()
         for a in actions:
             parts = a.split(":")
-            if parts[0] not in ("stop", "reduce_to"):
-                raise RowValidationError(f"{rid}: bad spending change action {a!r}")
+            kind = parts[0]
+            if (kind, len(parts)) not in {("stop", 2), ("reduce_to", 3)}:
+                raise RowValidationError(f"{rid}: malformed spending change action {a!r}")
             eid = parts[1]
             if eid in seen_events:
                 raise RowValidationError(f"{rid}: event {eid} targeted by more than one spending change")
@@ -283,24 +288,19 @@ def validate_row(
                     f"{rid}: spending change targets {eid}, which is not the anchor of any "
                     f"detected recurring series for this user"
                 )
-            if parts[0] == "stop":
-                if series.flexibility not in ("stoppable", "reducible_or_stoppable"):
-                    raise RowValidationError(f"{rid}: {eid} (flexibility={series.flexibility}) cannot be stopped")
-                if series.category not in profile.expense_categories_user_is_willing_to_stop:
-                    raise RowValidationError(f"{rid}: user is not willing to stop category {series.category}")
-            else:
-                if len(parts) != 3:
-                    raise RowValidationError(f"{rid}: malformed reduce_to action {a!r}")
-                if series.flexibility not in ("reducible", "reducible_or_stoppable"):
-                    raise RowValidationError(f"{rid}: {eid} (flexibility={series.flexibility}) cannot be reduced")
-                if series.category not in profile.expense_categories_user_is_willing_to_reduce:
-                    raise RowValidationError(f"{rid}: user is not willing to reduce category {series.category}")
+            reason = spending_change_ineligibility(profile, series, kind)
+            if reason is not None:
+                raise RowValidationError(f"{rid}: {eid}: {reason}")
+            if kind == "reduce_to":
                 try:
                     new_amt = Decimal(parts[2])
                 except InvalidOperation as exc:
                     raise RowValidationError(f"{rid}: malformed reduce_to amount in {a!r}") from exc
-                if new_amt < 0:
-                    raise RowValidationError(f"{rid}: reduce_to amount in {a!r} is negative")
+                if fx is None and series.currency != profile.home_currency:
+                    raise RowValidationError(f"{rid}: a dated FX converter is required for this reduction")
+                minimum = minimum_reduced_amount(series, profile, fx or FxConverter([]), request.request_date)
+                if not new_amt.is_finite() or new_amt < minimum:
+                    raise RowValidationError(f"{rid}: reduce_to amount {a!r} must meet the minimum {minimum}")
 
 
 @dataclass(frozen=True)
@@ -327,7 +327,8 @@ class DecisionEvaluation:
 
 def calculate_decision(request: Request, financials: UserFinancials,
                        future_flows: List[CashFlow], payment_options: List[PaymentOption],
-                       fx: FxConverter, *, debits_before_credits: bool = False) -> DecisionEvaluation:
+                       fx: FxConverter, *, debits_before_credits: bool = False,
+                       require_completion_by_deadline: bool = False) -> DecisionEvaluation:
     """Evaluate already prepared flows; no recurrence/evidence is inferred here."""
     profile = financials.profile
     timeline = build_timeline(request.request_date, profile.current_available_balance,
@@ -338,8 +339,19 @@ def calculate_decision(request: Request, financials: UserFinancials,
     base_earliest_full = compute_earliest_full_date(timeline, request.requested_amount)
     candidates = generate_candidate_plans(request, financials, timeline, future_flows,
                                          payment_options, base_amount_safe, base_earliest_full, fx)
+    missed_deadline = False
+    if require_completion_by_deadline:
+        # CSV treats completion as eligibility. The structured endpoint can report a late advisory.
+        on_time = [candidate for candidate in candidates if candidate.completes_by_deadline]
+        missed_deadline = len(on_time) < len(candidates) or (
+            base_earliest_full is not None and base_earliest_full > request.desired_completion_date
+        )
+        candidates = on_time
     best = choose_best_plan(candidates)
     result = DecisionEvaluation(request.request_id, base_amount_safe, base_earliest_full, best,
-                                generate_explanation(request, profile, financials, best, base_amount_safe))
-    validate_row(result.to_csv_row(), request, profile, financials, payment_options, best)
+                                generate_explanation(request, profile, financials, best, base_amount_safe,
+                                                     missed_deadline=missed_deadline,
+                                                     full_payment_date=base_earliest_full))
+    validate_row(result.to_csv_row(), request, profile, financials, payment_options, best,
+                 require_completion_by_deadline=require_completion_by_deadline, fx=fx)
     return result

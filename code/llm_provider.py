@@ -2,36 +2,22 @@
 llm_provider.py
 ----------------
 
-Thin, dependency-free wrapper around the Anthropic Messages API, used only
-as a fallback when the extraction cache (``code/cache/*.json``) does not
-already have an entry for a given image_id/message_id. The dataset's 16
-images and 215 messages are fixed and fully pre-cached (see
-``code/cache/image_facts.json`` and ``code/cache/message_facts.json``), so a
-normal run of this submission needs no API key at all. This module exists
-so the extraction pipeline is genuinely runnable end-to-end against new
-evidence too, not just the 16/215 already known.
-
-Design constraints (see AGENTS.md / problem_statement.md):
-- Reads the API key from the ``ANTHROPIC_API_KEY`` environment variable
-  only. Never hardcoded, never logged.
-- No third-party SDK dependency -- uses the standard library
-  ``urllib.request`` so the base submission has zero extra pip installs.
-- Every call site passes a system prompt that restricts the model to
-  extracting structured facts only (see vision_extraction.py and
-  message_extraction.py) -- this module has no opinion on prompt content,
-  it only transports the request/response and meters token usage.
-- Token usage (model, input tokens, output tokens) for every call is
-  recorded in-process via `USAGE_LOG` so `code/evaluation/usage_report.md`
-  can be generated from a real run.
+Standard-library clients for Anthropic and a loopback llama.cpp server.
+The CSV engine uses Anthropic for uncached evidence and the submitted dataset
+has pre-cached evidence. The website's optional live planner can use either
+client with verified payment date options. Anthropic credentials come from
+``ANTHROPIC_API_KEY``. Successful calls record token usage in ``USAGE_LOG``.
 """
 
 from __future__ import annotations
 
 import base64
+import http.client
 import json
 import os
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 from dataclasses import dataclass, field
 from typing import List, Optional
 
@@ -61,7 +47,7 @@ def is_configured() -> bool:
     return bool(os.environ.get("ANTHROPIC_API_KEY"))
 
 
-def _post(payload: dict) -> dict:
+def _post(payload: dict, *, timeout: float = 60) -> dict:
     api_key = os.environ.get("ANTHROPIC_API_KEY")
     if not api_key:
         raise LlmNotConfigured("ANTHROPIC_API_KEY is not set")
@@ -76,7 +62,7 @@ def _post(payload: dict) -> dict:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")
@@ -86,16 +72,18 @@ def _post(payload: dict) -> dict:
 def call_text(
     system_prompt: str, user_text: str, purpose: str, model: str = DEFAULT_MODEL,
     max_tokens: int = 512,
+    *, timeout: float = 60,
 ) -> str:
-    """Text-only extraction call (used for messages). Returns the raw text
-    of the model's reply (expected to be a single JSON object/array)."""
+    """Return the raw text from an Anthropic message."""
     payload = {
         "model": model,
         "max_tokens": max_tokens,
         "system": system_prompt,
         "messages": [{"role": "user", "content": user_text}],
     }
-    result = _post(payload)
+    if purpose == "purchase_planning":
+        payload["temperature"] = 0
+    result = _post(payload) if timeout == 60 else _post(payload, timeout=timeout)
     usage = result.get("usage", {})
     USAGE_LOG.append(UsageRecord(
         purpose=purpose, model=model,
@@ -104,6 +92,34 @@ def call_text(
     ))
     parts = result.get("content", [])
     return "".join(p.get("text", "") for p in parts if p.get("type") == "text")
+
+
+def call_llama_cpp(system_prompt, user_text, *, model, origin, timeout, max_tokens):
+    address = urlsplit(origin)
+    if (address.scheme != "http" or address.hostname not in {"127.0.0.1", "::1"}
+            or address.username is not None or address.path not in {"", "/"} or address.query or address.fragment):
+        raise ValueError("Set PLANNER_LOCAL_URL to a loopback HTTP origin.")
+    payload = json.dumps({
+        "model": model, "temperature": 0, "max_tokens": max_tokens, "cache_prompt": False,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_text},
+        ],
+    })
+    connection = http.client.HTTPConnection(address.hostname, address.port, timeout=timeout)
+    try:
+        connection.request("POST", "/v1/chat/completions", payload, {"Content-Type": "application/json"})
+        response = connection.getresponse()
+        if response.status != 200:
+            raise RuntimeError(f"Local planner returned HTTP {response.status}.")
+        result = json.loads(response.read(65536))
+    finally:
+        connection.close()
+    if result.get("model") != model:
+        raise RuntimeError("Local planner model does not match the configured alias.")
+    usage = result["usage"]
+    USAGE_LOG.append(UsageRecord("purchase_planning", model, usage["prompt_tokens"], usage["completion_tokens"]))
+    return result["choices"][0]["message"]["content"]
 
 
 def call_vision(

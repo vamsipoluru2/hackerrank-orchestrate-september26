@@ -17,7 +17,8 @@ from __future__ import annotations
 import sys
 import tempfile
 import unittest
-from datetime import date
+from dataclasses import replace
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -28,6 +29,7 @@ from events import (
     CashFlow,
     build_user_financials,
     deduplicate_recurring_projections,
+    project_protected_spending,
     project_recurring_cashflows,
     normalize_event,
 )
@@ -1375,6 +1377,58 @@ class MessageFlowLedgerDeduplicationTests(unittest.TestCase):
         deduped = deduplicate_recurring_projections(after_facts, request.request_date, window_end)
         self.assertFalse(any(cf.category == "salary" for cf in deduped),
                           "both signals agree the stream ended -- no salary income, no duplicate/corrupt rows")
+
+
+class ConservativeCsvForecastTests(unittest.TestCase):
+    def test_today_headroom_covers_same_day_debit_before_payroll(self):
+        profile = _profile(balance=Decimal("1000"), min_balance=Decimal("400"))
+        request = _request(requested_amount=Decimal("100"), allows_partial_payment=False)
+        same_day = request.request_date + timedelta(days=2)
+        events = [
+            _event("bill", profile.user_id, "rent", "debit", Decimal("550"), same_day, status="scheduled"),
+            _event("payroll", profile.user_id, "salary", "credit", Decimal("1000"), same_day, status="scheduled"),
+        ]
+        row = decide_for_request(_dataset(profile, events, request), FxConverter([]), request, {})
+        self.assertEqual(row["amount_safe_to_pay"], "50")
+        self.assertEqual(row["earliest_date_for_full_payment"], str(same_day))
+        self.assertEqual(row["affordability_status"], "affordable_later")
+
+    def test_regular_platform_payout_history_does_not_create_future_income(self):
+        profile = _profile()
+        request = _request(request_date=date(2025, 4, 1))
+        events = [
+            _event(f"{description}-{month}", profile.user_id, "salary", "credit", Decimal("500"),
+                   date(2025, month, 12), description=description, event_type="income")
+            for month in (1, 2, 3)
+            for description in ("Weekly platform payout", "Payroll credit")
+        ]
+        fx = FxConverter([])
+        financials = build_user_financials(_dataset(profile, events, request), profile.user_id, fx, request.request_date)
+        projected = project_recurring_cashflows(financials, fx, request.request_date, window_end_for(request.request_date))
+        self.assertEqual({flow.description for flow in projected}, {"Payroll credit"})
+
+    def test_protected_spending_reserves_only_uncovered_amount_in_each_week(self):
+        profile = replace(_profile(balance=Decimal("2000"), min_balance=Decimal("500")),
+                          expense_categories_to_protect={"groceries"})
+        request = _request(requested_amount=Decimal("800"))
+        start = request.request_date
+        events = [
+            _event(f"{category}-{offset}", profile.user_id, category, "debit", Decimal("70"),
+                   start - timedelta(days=offset), description=f"{category} trip {offset}")
+            for offset in (2, 6, 9, 13, 16, 20, 25, 30)
+            for category in ("groceries", "dining")
+        ]
+        events.append(_event("scheduled", profile.user_id, "groceries", "debit", Decimal("30"),
+                             start + timedelta(days=4), status="scheduled"))
+        dataset = _dataset(profile, events, request)
+        fx = FxConverter([])
+        financials = build_user_financials(dataset, profile.user_id, fx, start)
+        reserves = project_protected_spending(financials, [financials.ledger_cashflows_by_event_id["scheduled"]],
+                                              start, window_end_for(start))
+        self.assertEqual({flow.category for flow in reserves}, {"groceries"})
+        self.assertEqual((reserves[0].flow_date, reserves[0].amount), (start + timedelta(days=1), Decimal("-40")))
+        self.assertEqual(reserves[-1].amount, Decimal("-60"))
+        self.assertEqual(decide_for_request(dataset, fx, request, {})["amount_safe_to_pay"], "600")
 
 
 class OutputSerializationTests(unittest.TestCase):

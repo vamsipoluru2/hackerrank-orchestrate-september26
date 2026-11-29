@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { ENGINE_DECISIONS, ForecastFailure, ForecastHistory, ForecastResult } from './ForecastDecisions'
 import type { Evaluation, ForecastDetail } from './ForecastDecisions'
-import { BASIS, FACTS, FactsError, coverageState, currencies, decimal, displayMoney, horizonDate, issueText, profilePayload, readinessText, recordDraft, recordPayload, snapshotPayload } from './financialFacts'
+import { BASIS, FACTS, FactsError, coveragePayload, coverageState, currencies, decimal, displayMoney, hasEssentialCoverage, horizonDate, issueText, profilePayload, readinessText, recordDraft, recordPayload, snapshotPayload } from './financialFacts'
 import type { Api, Issue, Preview, Profile, RecordDraft, RecordItem } from './financialFacts'
 
 function Issues({ issues }: { issues: Issue[] }) {
@@ -73,9 +73,11 @@ export default function FinancialFacts({ profile, records, api, refresh }: { pro
   const [basisAcknowledged, setBasisAcknowledged] = useState(false)
   const [coverageAcknowledged, setCoverageAcknowledged] = useState(false)
   const [coverageThrough, setCoverageThrough] = useState(profile?.expectedDebitsCompleteThrough ?? '')
+  const [weeklyAllowance, setWeeklyAllowance] = useState(profile?.weeklyEssentialAllowance ?? '')
+  const [coverageDirty, setCoverageDirty] = useState(false)
   const [editor, setEditor] = useState<number | 'new' | null>(null)
   const [revision, setRevision] = useState(0)
-  const [previewForm, setPreviewForm] = useState({ itemName: '', amount: '', requestDate: profile?.balanceAsOfDate ?? '', desiredCompletionDate: '', sameDayCashFlowOrdering: '' })
+  const [previewForm, setPreviewForm] = useState({ itemName: '', amount: '', requestDate: profile?.balanceAsOfDate ?? '', desiredCompletionDate: '', sameDayCashFlowOrdering: '', planningGoal: 'earliest' })
   const [preview, setPreview] = useState<Preview | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -87,7 +89,8 @@ export default function FinancialFacts({ profile, records, api, refresh }: { pro
   const [forecastError, setForecastError] = useState('')
   const evaluationPending = useRef(false)
   const horizon = horizonDate(previewForm.requestDate)
-  function dirty() { setUnsaved(true); setPreview(null); setCoverageAcknowledged(false); setNotice('') }
+  const coverageReady = hasEssentialCoverage(profile, previewForm.requestDate) && !coverageDirty
+  function dirty() { setUnsaved(true); setPreview(null); setForecast(null); setCoverageAcknowledged(false); setNotice('') }
   async function changed() {
     dirty(); await refresh(); setUnsaved(false)
   }
@@ -102,7 +105,7 @@ export default function FinancialFacts({ profile, records, api, refresh }: { pro
     dirty(); setProfileDirty(true); setBasisAcknowledged(false); setProfileForm({ ...profileForm, [key]: value })
   }
   async function evaluate() {
-    if (evaluationPending.current || busy || unsaved || profileDirty || editor != null) return
+    if (evaluationPending.current || busy || unsaved || profileDirty || !coverageReady || editor != null) return
     let payload
     try { payload = snapshotPayload(previewForm) }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Review the purchase inputs.'); return }
@@ -150,14 +153,16 @@ export default function FinancialFacts({ profile, records, api, refresh }: { pro
             <label>Amount<input required inputMode="decimal" title="Use up to 17 whole digits and 2 decimal places." pattern="[0-9]{1,17}(\.[0-9]{1,2})?" value={previewForm.amount} onChange={e => { setPreview(null); setPreviewForm({ ...previewForm, amount: e.target.value }) }} /></label>
             <div className="facts-grid"><label>Request date<input required type="date" value={previewForm.requestDate} onChange={e => { setPreview(null); setPreviewForm({ ...previewForm, requestDate: e.target.value }) }} /><small>Must match the saved balance observation.</small></label>
               <label>Completion deadline<input required type="date" min={previewForm.requestDate} max={horizon || undefined} value={previewForm.desiredCompletionDate} onChange={e => { setPreview(null); setPreviewForm({ ...previewForm, desiredCompletionDate: e.target.value }) }} /></label></div>
+            <label>What matters most?<select value={previewForm.planningGoal} onChange={e => { setPreview(null); setPreviewForm({ ...previewForm, planningGoal: e.target.value }) }}><option value="earliest">Pay as soon as feasible</option><option value="flexibility">Keep cash available until the deadline</option><option value="defer">Prefer to defer this purchase</option></select></label>
             <label>Same-day cash ordering<select value={previewForm.sameDayCashFlowOrdering} onChange={e => { setPreview(null); setPreviewForm({ ...previewForm, sameDayCashFlowOrdering: e.target.value }) }}><option value="">Conservative: debits before credits</option><option value="daily_netting_confirmed">I explicitly accept netting all cash flows within a day</option></select><small>Daily netting assumes same-day credits can cover same-day debits regardless of their actual timing.</small></label>
             <button className="button primary" disabled={unsaved || profileDirty || editor != null} type="submit">Preview saved financial facts</button>
-            <button className="button primary" disabled={busy || unsaved || profileDirty || editor != null} type="button" onClick={event => { if (event.currentTarget.form?.reportValidity()) void evaluate() }}>{busy && evaluationPending.current ? 'Evaluating forecast…' : 'Evaluate and save forecast'}</button>
+            <button className="button primary" disabled={busy || unsaved || profileDirty || !coverageReady || editor != null} type="button" onClick={event => { if (event.currentTarget.form?.reportValidity()) void evaluate() }}>{busy && evaluationPending.current ? 'Evaluating forecast…' : 'Evaluate and save forecast'}</button>
+            {!coverageReady && <small><a href="#expense-coverage">Confirm essential expense coverage</a> before evaluating a purchase.</small>}
             {(unsaved || profileDirty || editor != null) && <small>Save or close your record editor and save any changed account settings before previewing.</small>}
           </form>
           {preview && <SnapshotReadiness preview={preview} />}
           {forecastError && <ForecastFailure message={forecastError} />}
-          {forecast && <ForecastResult summary={forecast.summary} />}
+          {forecast && coverageReady && <ForecastResult summary={forecast.summary} />}
         </article>
       </div>
       <article className="panel" id="records"><h2>Financial records</h2><p className="panel-intro">Dated cash flows only. Currency conversion, recurring forecasts and installments are not supported by this preview.</p>
@@ -170,13 +175,15 @@ export default function FinancialFacts({ profile, records, api, refresh }: { pro
       </article>
       <article className="panel" id="expense-coverage"><h2>Expense coverage confirmation</h2>
         <p role="status">{unsaved || profileDirty ? 'Unsaved financial edits — save them before confirming coverage.' : coverageState(profile, previewForm.requestDate)}</p>
-        <p className="panel-intro">Include all essential and expected dated expenses through the full 90-day horizon, even if you have no expenses. For request date {previewForm.requestDate || '(choose above)'}, coverage must reach {horizon || '(choose a valid request date)'}. The purchase deadline does not shorten this horizon.</p>
+        <p className="panel-intro">Include rent, groceries, transport, utilities, and other expected expenses through {horizon || '90 days after your request date'}. Use the weekly allowance to cover spending you have yet to list. If you cannot estimate your expenses, leave coverage unconfirmed.</p>
         <form className="form-stack" onSubmit={event => { event.preventDefault(); void run(async () => {
-          await api(`${FACTS}/coverage`, { method: 'PUT', body: JSON.stringify({ expectedDebitsCompleteThrough: coverageThrough, confirmedByUser: coverageAcknowledged }) })
-          setPreview(null); setCoverageAcknowledged(false); await refresh(); setNotice('Coverage declaration saved. Run the preview to check all financial details.')
+          await api(`${FACTS}/coverage`, { method: 'PUT', body: JSON.stringify(coveragePayload(coverageThrough, coverageAcknowledged, weeklyAllowance)) })
+          setCoverageDirty(false)
+          setPreview(null); setForecast(null); setCoverageAcknowledged(false); await refresh(); setNotice('Coverage declaration saved. Run the preview to check all financial details.')
         }) }}>
-          <label>Expenses complete through<input required type="date" value={coverageThrough} onChange={e => { setCoverageThrough(e.target.value); setCoverageAcknowledged(false); setPreview(null) }} /></label>
-          <label className="check-label"><input type="checkbox" checked={coverageAcknowledged} onChange={e => { setCoverageAcknowledged(e.target.checked); setPreview(null) }} />I reviewed all essential and expected expenses through this date, including any pending payments.</label>
+          <label>Expenses complete through<input required type="date" value={coverageThrough} onChange={e => { setCoverageDirty(true); setCoverageThrough(e.target.value); setCoverageAcknowledged(false); setPreview(null) }} /></label>
+          <label>Weekly allowance for unlisted essentials<input required={coverageAcknowledged} inputMode="decimal" value={weeklyAllowance} onChange={e => { setCoverageDirty(true); setWeeklyAllowance(e.target.value); setCoverageAcknowledged(false); setPreview(null) }} /><small>Reserved at the start of each forecast week. Explicitly enter 0 if all essentials are already listed.</small></label>
+          <label className="check-label"><input type="checkbox" checked={coverageAcknowledged} onChange={e => { setCoverageDirty(true); setCoverageAcknowledged(e.target.checked); setPreview(null) }} />My listed expenses and allowance cover groceries, transport, and other essentials through this date.</label>
           <small>An unchecked declaration withdraws confirmation; it never means your expenses are complete. Partial coverage cannot make the snapshot ready.</small>
           <button className="button secondary" disabled={unsaved || profileDirty || editor != null} type="submit">Save my coverage declaration</button>
         </form>

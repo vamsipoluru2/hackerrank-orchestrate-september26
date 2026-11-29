@@ -24,7 +24,7 @@ final class EngineResponseValidator {
             completed(result, sent);
             return result;
         }
-        require(result.decision() == null && result.error() != null && result.engineVersion() == null &&
+        require(result.decision() == null && result.planner() == null && result.error() != null && result.engineVersion() == null &&
                 result.forecastEndDate() == null && result.normalization() == null &&
                 result.limitations() == null && result.warnings() == null);
         Problem error = result.error();
@@ -96,6 +96,18 @@ final class EngineResponseValidator {
         require(!result.warnings().contains(orderingWarning.equals("same_day_debits_before_credits") ?
                 "same_day_flows_netted_as_confirmed" : "same_day_debits_before_credits"));
         normalization(result.normalization(), sent);
+        PlannerChoice choice = result.planner();
+        if (choice != null) {
+            require(Set.of("llm", "offline").contains(choice.source()) && choice.choice() != null &&
+                    !result.warnings().contains("ai_plan_unavailable"));
+            LocalDate earliest = decision.earliestDateForFullPayment();
+            switch (choice.choice()) {
+                case "defer" -> require(choice.paymentDate() == null);
+                case "earliest" -> require(earliest != null && !earliest.isAfter(deadline) && earliest.equals(choice.paymentDate()));
+                case "deadline" -> require(earliest != null && !earliest.isAfter(deadline) && deadline.equals(choice.paymentDate()));
+                default -> throw new EngineClientException(INVALID_RESPONSE);
+            }
+        }
 
         switch (decision.affordabilityStatus()) {
             case NOT_AFFORDABLE -> require(decision.recommendedPaymentMethod() == Method.NOT_RECOMMENDED &&

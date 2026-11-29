@@ -249,3 +249,122 @@ Automated tests cover OTP session gating, expiry, attempts, cooldown, replay,
 Google identity resolution, authorization redirects, rejected unsolicited
 callbacks, and app-principal session persistence. Actual Gmail delivery and the
 Google consent/token exchange require configured credentials and browser testing.
+
+## Local preview with password sign-in
+
+Use this profile with synthetic data. It binds Spring Boot to loopback and keeps
+email verification and login codes inactive. The ordinary profile uses the
+existing email verification and OTP flow.
+
+From the repository root, run the following in separate terminals. Start the
+local PostgreSQL service first. The local Compose override publishes PostgreSQL
+on loopback. If your database uses custom settings, set the
+`SPRING_DATASOURCE_*` variables to match it before starting Spring Boot.
+
+```powershell
+docker compose -f product/compose.yaml -f product/compose.local.yaml up -d db
+```
+
+In the Python terminal, install `code/requirements-service.txt` in a virtual
+environment if needed. Set `ENGINE_SERVICE_TOKEN` to the same random value
+(at least 32 characters) in the Python and Java terminals.
+
+```powershell
+$env:PLANNER_MODE = 'offline'
+python code/engine_service.py
+```
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = 'local-preview'
+$env:ENGINE_ENABLED = 'true'
+$env:ENGINE_BASE_URL = 'http://127.0.0.1:8091'
+Set-Location product/backend
+.\mvnw.cmd spring-boot:run
+```
+
+```powershell
+Set-Location product/frontend
+npm run dev
+```
+
+Open the URL Vite prints. Set `PLANNER_MODE=live` and provide
+`ANTHROPIC_API_KEY` to the Python process to use the LLM. Set
+`ENGINE_RESPONSE_TIMEOUT=15s` for Spring Boot in live mode. The provider receives
+the planning goal and verified date options. The offline mode uses a local
+selection policy and is labelled as an offline preview.
+
+Sessions use a 15-minute idle timeout, an eight-hour absolute limit, and a
+three-session account cap. The app evicts the oldest admission on a fourth
+login. Authentication request limits are per process and use the peer address.
+Configure HTTPS, secure cookies, and a shared edge rate limit for any public
+deployment.
+
+Run `python code/evaluation/synthetic_benchmark.py` from the repository root
+to regenerate the independent simulator comparison and local message intent
+training and holdout report.
+
+## Java authentication and token renewal
+
+The browser uses Spring Security for BCrypt password sign-in, verified email,
+Google OpenID Connect when configured, and role checks. The local preview
+continues to skip email delivery and uses an ephemeral JWT signing key. A
+restart requires signing in again if the preview key changes.
+
+In JWT mode a successful password or Google sign-in sets a five-minute access
+JWT and a separate rotating refresh token in HttpOnly, SameSite cookies. The
+frontend keeps the credentials in browser cookies and requests a new access
+token through a CSRF-protected POST. The JWT is bound to the admitted session,
+which preserves the 15-minute idle timeout, eight-hour maximum, three-session
+cap, and server-side logout. PostgreSQL stores refresh token digests. Reuse of
+a previously consumed token revokes that session.
+
+New accounts receive `USER`. An operator assigns `ADMIN` through trusted
+database administration. The admin role gates operational endpoints and API
+documentation. Financial records remain scoped to the account making the
+request. Changing a role takes effect on the next authenticated request.
+
+For HTTPS deployment set `SPRING_PROFILES_ACTIVE=production`, configure
+PostgreSQL and inject `AUTH_ACCESS_TOKEN_KEY` as standard base64 for at least
+32 cryptographically random bytes. The production profile requires JWT and
+sets secure cookies. Keep the signing key stable across replicas and out of
+source control. Configure email delivery and Google credentials separately
+using the earlier sections. Use a shared ingress rate limit in front of a
+multi-instance deployment.
+
+The isolated integration test `BrowserTokenPostgresTest` uses the same
+disposable database variables as `verify-financial-facts.py` and is enabled
+with `RUN_BROWSER_TOKEN_E2E=true`. It exercises sign-in, CSRF, refresh
+rotation, token reuse, and live permission changes.
+
+### Repeat the sign-in and landing-page checks
+
+Run these commands in PowerShell from the repository root. The Java suite uses Java 21.
+The browser test uses installed Edge on Windows and Chrome on other platforms.
+Set `BROWSER_CHANNEL=chrome` to select installed Chrome on Windows.
+
+```powershell
+Push-Location product/backend
+.\mvnw.cmd test
+Pop-Location
+npm --prefix product/frontend ci
+npm --prefix product/frontend test
+npm --prefix product/frontend run test:browser
+```
+
+The browser test builds the site and opens a temporary local preview. It checks
+the Three.js chart, the fallback chart at phone width, both sliders, the reserve
+message, and navigation to the password and registration forms. It supplies a
+signed-out API response so the test can run without a database.
+
+With Docker Desktop running, use the following command to exercise sign-in
+against the Java server and a disposable PostgreSQL instance.
+
+```powershell
+python product/backend/scripts/verify-financial-facts.py --browser-auth
+```
+
+Expect two passing integration tests and zero skipped. They cover BCrypt
+verification, HttpOnly token cookies, role enforcement, CSRF, refresh rotation,
+session revocation on token reuse, fourth-login eviction, and logout. The
+default Java suite checks OTP and Google identity handling with test doubles.
+Live email delivery and the Google consent screen require configured providers.
