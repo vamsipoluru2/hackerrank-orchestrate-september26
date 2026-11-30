@@ -14,19 +14,64 @@ services:
       retries: 12
     restart: unless-stopped
 
+  engine:
+    build:
+      context: ../code
+    environment:
+      ENGINE_SERVICE_TOKEN: ${ENGINE_SERVICE_TOKEN:-}
+      PLANNER_MODE: ${PLANNER_MODE:-offline}
+      PLANNER_PROVIDER: ${PLANNER_PROVIDER:-anthropic}
+      PLANNER_MODEL: ${PLANNER_MODEL:-claude-haiku-4-5-20251001}
+      PLANNER_LOCAL_URL: ${PLANNER_LOCAL_URL:-http://127.0.0.1:8081}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    # Nginx owns port 80 inside the shared web/API/engine namespace.
+    # Nginx owns port 80 inside the shared web/API/engine namespace.
+    ports:
+      - "127.0.0.1:${PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/health', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
   api:
     build:
       context: ./backend
+    network_mode: "service:engine"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/buyorwait
       SPRING_DATASOURCE_USERNAME: buyorwait
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-local-development-only}
       APP_COOKIE_SECURE: "false"
+      SERVER_ADDRESS: "127.0.0.1"
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-local-preview}
+      ENGINE_ENABLED: "true"
+      ENGINE_BASE_URL: "http://127.0.0.1:8091"
+      ENGINE_SERVICE_TOKEN: ${ENGINE_SERVICE_TOKEN:-}
+      ENGINE_RESPONSE_TIMEOUT: ${ENGINE_RESPONSE_TIMEOUT:-3s}
+      GMAIL_USERNAME: ${GMAIL_USERNAME:-}
+      GMAIL_APP_PASSWORD: ${GMAIL_APP_PASSWORD:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      APP_FRONTEND_URL: ${APP_FRONTEND_URL:-http://127.0.0.1:8080}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://127.0.0.1:8080/api/login/oauth2/code/google}
     depends_on:
       db:
         condition: service_healthy
+      engine:
+        condition: service_healthy
+        restart: true
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O - http://localhost:8080/actuator/health | grep -q UP"]
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          printf 'GET /actuator/health HTTP/1.0\r\n\r\n' >&3
+          read -r status <&3
+          [[ "$$status" == HTTP/*" 200 "* ]]
       interval: 10s
       timeout: 4s
       retries: 12
@@ -35,11 +80,18 @@ services:
   web:
     build:
       context: ./frontend
-    ports:
-      - "${PORT:-8080}:80"
+    network_mode: "service:engine"
     depends_on:
+      engine:
+        condition: service_healthy
+        restart: true
       api:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ && wget -q -O /dev/null http://127.0.0.1/actuator/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
     restart: unless-stopped
 
 volumes:

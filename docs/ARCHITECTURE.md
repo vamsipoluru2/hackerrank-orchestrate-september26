@@ -8,7 +8,7 @@ Buy or Wait? shares one deterministic calculation core between a standalone CSV 
 | `product/backend/` | Spring Boot and Spring Security. Account access, snapshot assembly, PostgreSQL persistence, and Flyway migrations. |
 | `code/` | Python ledger reconciliation, forecast rules, decision core, CSV entry point, and private HTTP adapter. |
 | `code/evaluation/` and `dataset/` | Offline benchmark runner, independent reference validator, versioned fixtures and results, and the original challenge inputs. |
-| `product/compose*.yaml` | Existing local deployment for PostgreSQL, Spring Boot, and the static web application. |
+| `product/compose*.yaml` | Local deployment for Nginx, Spring Boot, the private Python engine, and persistent PostgreSQL. |
 
 ## Website request flow
 

@@ -2,6 +2,42 @@
 
 Use Java 21, Node 22 with npm, and Python 3.10 or newer for the CSV runner. The pinned private HTTP service is verified on CPython 3.14. Docker Compose is used for the local PostgreSQL service and for the existing web stack.
 
+## Run the local Docker demo
+
+Use the [Compose quick start](../README.md#run-the-website) from the repository root, or copy [the environment example](../product/.env.example) into an ignored file and supply your own local database password and a random engine token of at least 32 ASCII characters. Reuse the same password with an existing volume. To run a separate demo, choose a new Compose project name and set a free `PORT` in its env file.
+
+```powershell
+docker compose --env-file .local/demo.env -p buyorwait-demo -f product/compose.yaml ps
+docker compose --env-file .local/demo.env -p buyorwait-demo -f product/compose.yaml stop
+```
+
+The demo binds Nginx to `127.0.0.1`. Nginx, Java, and Python share a network namespace so Java and Python can retain their loopback bindings. PostgreSQL listens on the private Compose network. Both applications receive the same credential for Java-to-Python calls. Password-only preview is for synthetic accounts on this machine. The normal authentication profile and external provider configuration are covered in the backend guide. [Authentication configuration](../product/backend/README.md#local-setup-for-both-email-and-google-login)
+
+### Optional Qwen timing in Docker
+
+Put the model GGUF in a local folder outside the repository. In the demo env file set `PLANNER_MODE=live`, `PLANNER_PROVIDER=llama_cpp`, `PLANNER_MODEL=qwen2.5-0.5b`, and `ENGINE_RESPONSE_TIMEOUT=15s`. After starting Compose, attach an optional llama.cpp container to the engine's existing network namespace. Replace `$modelDir` with the absolute directory on your machine.
+
+```powershell
+$engine = docker compose --env-file .local/demo.env -p buyorwait-demo -f product/compose.yaml ps -q engine
+docker run --rm --network "container:$engine" --mount "type=bind,source=$modelDir,target=/models,readonly" `
+  ghcr.io/ggml-org/llama.cpp:server -m /models/qwen2.5-0.5b-instruct-q4_k_m.gguf `
+  --host 127.0.0.1 --port 8081 --alias qwen2.5-0.5b --threads 4 --ctx-size 2048 --parallel 1
+```
+
+Start the model again if the engine container is replaced. Live mode uses a 12-second evaluation worker deadline and a 7-second provider timeout. Use `PLANNER_MODE=offline` for demos without a running model. Live and fallback results are identified in the forecast. [llama.cpp server](https://github.com/ggml-org/llama.cpp/tree/master/tools/server) · [Docker networking](https://docs.docker.com/engine/network/)
+
+### Reproduce the latency sample
+
+Use an isolated local-preview project with synthetic data. The API benchmark creates ten disposable accounts and saves their assessments to that project's database. The private benchmark runs inside the engine container using its existing service credential.
+
+```powershell
+python product/backend/scripts/benchmark-release.py api --url http://127.0.0.1:8080 --requests 20
+Get-Content -Raw -Encoding UTF8 product/backend/scripts/benchmark-release.py |
+  docker compose --env-file .local/demo.env -p buyorwait-demo -f product/compose.yaml exec -T engine python - engine --url http://127.0.0.1:8091 --requests 20
+```
+
+For the separate host-side model measurement, start llama.cpp on the host's loopback interface, set `PLANNER_PROVIDER`, `PLANNER_LOCAL_URL`, and `PLANNER_MODEL` in that terminal, then run `python product/backend/scripts/benchmark-release.py planner --requests 8`. [Method and measurements](RELEASE_REPORT.md#measured-latency)
+
 ## Run and verify locally
 
 Follow the local-preview instructions to start PostgreSQL, the private Python engine, Spring Boot, and Vite in separate terminals. Keep the engine on loopback and give Java and Python the same service credential through the process environment. Local preview uses password sign-in with synthetic data. The normal profile uses email verification and OTP, and Google OAuth is optional. [Local preview](../product/backend/README.md#local-preview-with-password-sign-in) · [Engine setup and planner options](../code/docs/ENGINE_SERVICE.md) · [Email and Google sign-in setup](../product/backend/README.md#local-setup-for-both-email-and-google-login)

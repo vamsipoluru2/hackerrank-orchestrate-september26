@@ -9,8 +9,8 @@ engine-verified options. Java owns database access and saved forecasts.
 
 ## Install and start locally (PowerShell, repository root)
 
-Supported runtime: **CPython 3.14.x**, tested on **3.14.5 / Windows**. Other Python
-versions/platforms are not yet verified. Flask 3.1.3 provides routing/testing;
+Supported runtime: **CPython 3.14.x**, verified on Windows and in the Linux
+Docker deployment. Flask 3.1.3 provides routing/testing;
 Waitress 3.0.2 serves HTTP on Windows without a debug server. All runtime
 dependencies, including transitive packages, are pinned in requirements-service.txt.
 The offline calculation/CSV suite still needs no external dependencies.
@@ -135,7 +135,9 @@ replaced with today's clock value.
   Each gets a new Windows-compatible `spawn` process, fresh Decimal context,
   snapshot and local financial objects. Repeated subject/request IDs do not
   enable result reuse. No cross-request financial cache is present.
-- Worker deadline: 1.5 seconds, including spawn, evaluation and receipt of result.
+- Worker deadline: 1.5 seconds in off or offline mode and 12 seconds in live mode,
+  including spawn, evaluation and receipt of result. Live provider calls time
+  out after 7 seconds.
   Results are limited to 512 KiB. Timeout discards late results, terminates the
   worker and reaps it; it is not just a timed-out thread. Cleanup allows 0.05 s
   graceful join, 0.2 s after terminate, then 0.2 s after kill. Process/OS scheduling
@@ -143,7 +145,7 @@ replaced with today's clock value.
   If the OS fails to stop a worker, its capacity slot is retained, failing closed.
   A real spawned timeout/reaping test verifies normal OS cancellation behavior.
 - Waitress: four request threads, 16 accepted connections, listen backlog 16;
-  HTTP requests may wait for a request thread. The 10-second channel inactivity
+  HTTP requests may wait for a request thread. The 15-second channel inactivity
   setting (cleanup interval 1 second) is **not a total upload deadline**. A slow
   sender can retain a connection by remaining active. This local service is not
   hardened for hostile public traffic and has no per-process memory/CPU quota.
@@ -151,8 +153,8 @@ replaced with today's clock value.
   the worker timer. Client disconnect does not immediately cancel an evaluation;
   its worker deadline still applies. Java now has a separate 3-second response
   deadline and 250 ms connect timeout. No retries or persistence occur here.
-- The limits are fixed by the launcher; only the port and credential are
-  environment configurable. One service instance is assumed. Starting multiple
+- The launcher selects the worker deadline by planner mode and fixes the other
+  execution limits. One service instance is assumed. Starting multiple
   instances multiplies capacity. No production load/performance claim is made.
 
 ## Checks and safe shutdown
