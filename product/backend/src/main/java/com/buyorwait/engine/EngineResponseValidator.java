@@ -99,7 +99,7 @@ final class EngineResponseValidator {
         PlannerChoice choice = result.planner();
         if (choice != null) {
             require(Set.of("llm", "offline").contains(choice.source()) && choice.choice() != null &&
-                    !result.warnings().contains("ai_plan_unavailable"));
+                    (!"llm".equals(choice.source()) || !result.warnings().contains("ai_plan_unavailable")));
             LocalDate earliest = decision.earliestDateForFullPayment();
             switch (choice.choice()) {
                 case "defer" -> require(choice.paymentDate() == null);

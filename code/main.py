@@ -131,6 +131,12 @@ def decide_for_request(
 
     from simulate import window_end_for
     window_end = window_end_for(request.request_date)
+    if any(event.event_id in dataset.images_by_event and event.direction == "debit"
+           and (event.settlement_date or event.event_date) <= window_end
+           and (event.status in {"pending", "scheduled"}
+                or (event.settlement_date or event.event_date) > request.request_date)
+           for event in financials.unresolved_blank_events):
+        return _unverified_row(request.request_id, "Confirm the missing amount for the image-linked obligation.")
 
     future_ledger = build_future_flows(financials, request, window_end)
     projected = project_recurring_cashflows(financials, fx, request.request_date, window_end)
@@ -188,6 +194,15 @@ def decide_for_request(
 
 
 
+def _unverified_row(request_id: str, reason: str) -> Dict[str, str]:
+    return {
+        "request_id": request_id, "amount_safe_to_pay": "0",
+        "affordability_status": "not_affordable", "recommended_payment_method": "not_recommended",
+        "payment_plan": "none", "earliest_date_for_full_payment": "", "spending_changes_needed": "none",
+        "decision_explanation": f"{reason} Payment capacity could not be verified. No payment is recommended.",
+    }
+
+
 def run(dataset_dir: Path, requests_filename: str, output_path: Path) -> List[Dict[str, str]]:
     dataset = load_dataset(dataset_dir, requests_filename=requests_filename)
     fx = FxConverter(dataset.exchange_rates)
@@ -199,12 +214,7 @@ def run(dataset_dir: Path, requests_filename: str, output_path: Path) -> List[Di
         try:
             row = decide_for_request(dataset, fx, request, financials_cache)
         except MissingExchangeRate as error:
-            row = {
-                "request_id": request.request_id, "amount_safe_to_pay": "0",
-                "affordability_status": "not_affordable", "recommended_payment_method": "not_recommended",
-                "payment_plan": "none", "earliest_date_for_full_payment": "", "spending_changes_needed": "none",
-                "decision_explanation": f"{error} Payment capacity could not be verified. No payment is recommended.",
-            }
+            row = _unverified_row(request.request_id, str(error))
         rows.append(row)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)

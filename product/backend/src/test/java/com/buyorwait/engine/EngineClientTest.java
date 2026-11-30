@@ -95,6 +95,23 @@ class EngineClientTest {
         body = EngineClient.mapper().writeValueAsString(value);
     }
 
+    @Test void acceptsVerifiedOfflineFallbackButRejectsClaimOfAiSuccess() throws Exception {
+        mutate(root -> {
+            root.withArray("warnings").add("ai_plan_unavailable");
+            root.putObject("planner").put("choice", "earliest")
+                    .put("payment_date", snapshot().purchase().requestDate().toString())
+                    .put("source", "offline");
+        });
+        assertThat(client.evaluate(snapshot()).planner().source()).isEqualTo("offline");
+        mutate(root -> {
+            root.withArray("warnings").add("ai_plan_unavailable");
+            root.putObject("planner").put("choice", "earliest")
+                    .put("payment_date", snapshot().purchase().requestDate().toString())
+                    .put("source", "llm");
+        });
+        failure(INVALID_RESPONSE);
+    }
+
     @Test void readsNowLaterAndNotAffordableDecisions() throws Exception {
         for (String value : List.of("now", "later", "not")) {
             body = EngineClient.mapper().writeValueAsString(completed(value));

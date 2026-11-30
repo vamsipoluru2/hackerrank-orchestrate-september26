@@ -19,6 +19,13 @@ The wire schema is `1.0`, the engine identifier is `structured-v1.1.0`, and the 
 
 The adapter validates salary evidence, reserves unpaid same-day and overdue debits at opening, and checks same-day debits before credits by default. Explicit daily netting adds a warning. The website supports full payments only and accepts supplied dated flows. The CSV workflow has a separate evidence and payment-option contract. [Adapter rules](../../code/docs/STRUCTURED_ADAPTER.md) ? [Service authentication, limits, and errors](../../code/docs/ENGINE_SERVICE.md)
 
+The optional `planner` reports the selected timing. Its choices are
+`earliest`, `deadline`, and `defer` from the options verified by the
+engine. `source: "llm"` means the provider returned an eligible choice.
+`source: "offline"` with `ai_plan_unavailable` identifies the deterministic
+fallback. The `decision` still reports capacity and the earliest feasible
+date. The website shows the selected timing separately from those figures.
+
 ### Java -> Python request
 
 ```json

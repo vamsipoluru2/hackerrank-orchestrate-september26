@@ -1,5 +1,9 @@
 package com.buyorwait.security;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -7,6 +11,7 @@ import static org.mockito.Mockito.*;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.slf4j.LoggerFactory;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -25,16 +30,30 @@ class VerificationMailerTest {
                 .doesNotContain("private SMTP detail", "recipient@example.invalid", "012345");
     }
     @Test
-    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
-    void registrationEmailContainsCodeAndExpiryInsteadOfLink(org.springframework.boot.test.system.CapturedOutput output) {
+    void registrationEmailContainsCodeAndExpiryInsteadOfLink() {
         JavaMailSender sender = mock(JavaMailSender.class);
-        new VerificationMailer(sender, "sender@example.invalid", "https://example.invalid")
-                .sendRegistrationOtp("recipient@example.invalid", "012345");
+        Logger logger = (Logger) LoggerFactory.getLogger(VerificationMailer.class);
+        Level previousLevel = logger.getLevel();
+        ListAppender<ILoggingEvent> events = new ListAppender<>();
+        events.start();
+        logger.addAppender(events);
+        logger.setLevel(Level.INFO);
+        try {
+            new VerificationMailer(sender, "sender@example.invalid", "https://example.invalid")
+                    .sendRegistrationOtp("recipient@example.invalid", "012345");
+        } finally {
+            logger.detachAppender(events);
+            logger.setLevel(previousLevel);
+            events.stop();
+        }
         ArgumentCaptor<SimpleMailMessage> message = ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(sender).send(message.capture());
         assertThat(message.getValue().getText()).contains("012345", "5 minutes", "once").doesNotContain("verify-email=", "https://");
-        assertThat(output.getAll()).contains("Email accepted by SMTP in")
-                .doesNotContain("recipient@example.invalid", "012345");
+        assertThat(events.list).singleElement().satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.INFO);
+            assertThat(event.getFormattedMessage()).contains("Email accepted by SMTP in")
+                    .doesNotContain("recipient@example.invalid", "012345");
+        });
     }
 
     @Test

@@ -28,7 +28,11 @@ To use a local model, start llama.cpp on loopback and set
 uses the server's chat completions endpoint and needs no cloud API key.
 Restart the Python engine to apply configuration changes.
 
-`PLANNER_MODE=offline` uses a rule-based policy. To compare either provider
+`PLANNER_MODE=offline` uses a rule-based policy over the same verified
+options. Live provider failures and invalid replies fall back to that
+policy and add `ai_plan_unavailable`. The model receives the planning goal
+and eligible dates. It has no access to amounts, account details, or the
+ability to modify the financial decision. To compare either provider
 with that policy on synthetic options, see the
 [purchase planner benchmark](../../docs/BENCHMARKS.md).
 

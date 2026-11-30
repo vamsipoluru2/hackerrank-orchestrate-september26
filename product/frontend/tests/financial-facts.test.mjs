@@ -18,7 +18,7 @@ function moduleUrl(file, replacements = {}) {
 }
 const helpersUrl = moduleUrl('../src/features/finance/financialFacts.ts')
 const facts = await import(helpersUrl)
-const { api } = await import(moduleUrl('../src/services/api.ts', { '../features/finance/financialFacts': helpersUrl }))
+const { api, SESSION_EXPIRED } = await import(moduleUrl('../src/services/api.ts', { '../features/finance/financialFacts': helpersUrl }))
 const forecastUrl = moduleUrl('../src/features/finance/ForecastDecisions.tsx', {
   './financialFacts': helpersUrl, react: pathToFileURL(require.resolve('react')).href,
   'react/jsx-runtime': pathToFileURL(require.resolve('react/jsx-runtime')).href,
@@ -122,6 +122,21 @@ test('a late or archived date is shown as informational without payment instruct
   assert.match(archived, /run a new forecast/)
   assert.doesNotMatch(archived, /Pay on October 30|Recommended payment date/)
 })
+test('verified planner timing and deferral suppress conflicting payment instructions', () => {
+  const decision = { currency: 'INR', amount_safe_to_pay: '5000.00', affordability_status: 'affordable_now',
+    earliest_date_for_full_payment: '2026-10-20', completes_by_deadline: true, decision_explanation: 'Pay today.' }
+  const base = { evaluatedAt: '2026-10-20T10:00:00Z', purchase: { item_name: 'Synthetic purchase',
+    requested_amount: '5000.00', request_date: '2026-10-20', desired_completion_date: '2026-10-25' } }
+  for (const [planner, expected] of [
+    [{ choice: 'deadline', payment_date: '2026-10-25', source: 'offline' }, /Recommended payment date: 2026-10-25/],
+    [{ choice: 'defer', payment_date: null, source: 'llm' }, /Defer this purchase/],
+  ]) {
+    const summary = { ...base, result: { decision, planner, warnings: [], limitations: [] } }
+    const html = renderToStaticMarkup(React.createElement(ForecastResult, { summary }))
+    assert.match(html, expected)
+    assert.doesNotMatch(html, /Pay today/)
+  }
+})
 test('ready requires complete saved snapshot, not merely a ready label', () => {
   assert.equal(facts.readinessText({ outcome: 'ready', snapshot: {}, missingInputs: [] }), 'Financial details complete')
   assert.notEqual(facts.readinessText({ outcome: 'ready', snapshot: null, missingInputs: [] }), 'Financial details complete')
@@ -200,4 +215,25 @@ test('parallel expired requests share one refresh and retry their original reque
     assert.deepEqual(results, [{ path: '/api/profile' }, { path: '/api/records' }])
     assert.equal(calls.filter(path => path === '/api/auth/refresh').length, 1)
   } finally { globalThis.fetch = original }
+})
+
+test('a denied request prompts sign-in only when the session is gone', async () => {
+  const original = globalThis.fetch
+  const previousWindow = globalThis.window
+  let expired = 0
+  globalThis.window = new EventTarget()
+  window.addEventListener(SESSION_EXPIRED, () => { expired++ })
+  try {
+    let meStatus = 200
+    globalThis.fetch = async path => new Response(null, { status: path === '/api/auth/me' ? meStatus : 403 })
+    await assert.rejects(api('/api/v1/engine-decisions'), /403/)
+    assert.equal(expired, 0)
+    meStatus = 403
+    await assert.rejects(api('/api/v1/engine-decisions'), /session expired/)
+    assert.equal(expired, 1)
+  } finally {
+    globalThis.fetch = original
+    if (previousWindow === undefined) delete globalThis.window
+    else globalThis.window = previousWindow
+  }
 })

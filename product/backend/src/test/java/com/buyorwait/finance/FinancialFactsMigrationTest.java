@@ -25,7 +25,10 @@ class FinancialFactsMigrationTest {
         }
         var flyway = Flyway.configure().dataSource(FinancialFactsDatabase.url(), FinancialFactsDatabase.user(), FinancialFactsDatabase.password())
                 .schemas(schema).defaultSchema(schema).cleanDisabled(true).load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(2);
+        var upgraded = flyway.migrate();
+        assertThat(upgraded.migrationsExecuted).isEqualTo(5);
+        assertThat(upgraded.migrations).extracting(migration -> migration.version)
+                .containsExactly("5", "6", "7", "8", "9");
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         try (var connection = FinancialFactsDatabase.connect()) {

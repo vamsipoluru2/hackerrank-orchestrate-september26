@@ -309,9 +309,11 @@ def _evaluate(snapshot, envelope, planner_mode):
             if goal != "defer" and day and day <= deadline and is_payment_schedule_safe(timeline, [(day, amount)]):
                 options.append({"id": choice, "date": day.isoformat(), "by_deadline": True})
         try:
-            planning["planner"] = choose_plan(goal, options, mode=planner_mode)
+            mode = "offline" if len(options) == 1 else planner_mode
+            planning["planner"] = choose_plan(goal, options, mode=mode)
         except Exception:
             warn("ai_plan_unavailable")
+            planning["planner"] = choose_plan(goal, options, mode="offline")
     return {**envelope, "engine_version": ENGINE_VERSION, "outcome": "completed",
             "forecast_end_date": horizon.isoformat(), "decision": {
                 "currency": currency, "amount_safe_to_pay": _format(result.amount_safe_to_pay),

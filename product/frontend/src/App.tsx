@@ -1,4 +1,4 @@
-import { api } from './services/api'
+import { api, SESSION_EXPIRED } from './services/api'
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, CalendarDays, CircleHelp, Clock3, LogOut, PiggyBank, ShieldCheck, Wallet } from 'lucide-react'
 
@@ -26,6 +26,21 @@ export default function App() {
   const [loginCode, setLoginCode] = useState('')
   const [googleEnabled, setGoogleEnabled] = useState(false)
   const [authForm, setAuthForm] = useState({ email: '', password: '', displayName: '' })
+
+  useEffect(() => {
+    function sessionExpired() {
+      setUser(null)
+      setProfile(null)
+      setRecords([])
+      setAuthMode('login')
+      setAuthVisible(true)
+      setOtpPending(false)
+      setNotice('')
+      setError('Your session expired. Sign in again to continue.')
+    }
+    window.addEventListener(SESSION_EXPIRED, sessionExpired)
+    return () => window.removeEventListener(SESSION_EXPIRED, sessionExpired)
+  }, [])
 
   async function loadDashboard() {
     const [nextProfile, nextRecords] = await Promise.all([

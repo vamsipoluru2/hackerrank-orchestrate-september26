@@ -5,9 +5,10 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from events import CashFlow
+from llm_provider import LlmNotConfigured
 from purchase_planner import choose_plan
 from simulate import build_timeline, earliest_date_for_full_payment, is_payment_schedule_safe
-from test_structured_adapter import snapshot
+from test_structured_adapter import DAY as REQUEST_DAY, event, snapshot
 from structured_adapter import evaluate_snapshot
 
 DAY = date(2026, 1, 1)
@@ -47,12 +48,39 @@ class PlannerTests(unittest.TestCase):
         self.assertNotIn(value["purchase"]["item_name"], model.call_args.args[1])
         self.assertEqual(result["decision"]["affordability_status"], "affordable_now")
 
-    def test_invalid_model_reply_preserves_forecast_without_creating_ai_plan(self):
-        with patch("purchase_planner.llm_provider.call_text", return_value='{"choice":"today","amount":"1"}'):
-            result = evaluate_snapshot(snapshot(), planner_mode="live")
-        self.assertEqual(result["outcome"], "completed")
-        self.assertNotIn("planner", result)
-        self.assertIn("ai_plan_unavailable", result["warnings"])
+    def test_invalid_model_reply_uses_the_verified_offline_option(self):
+        value = snapshot()
+        value["purchase"]["planning_goal"] = "flexibility"
+        baseline = evaluate_snapshot(value, planner_mode="off")
+        for raw in ('not JSON', '{"choice":"today","amount":"1"}', '{"choice":"unknown"}',
+                    '{"choice":"earliest","choice":"deadline"}'):
+            with self.subTest(raw=raw), patch("purchase_planner.llm_provider.call_text", return_value=raw):
+                result = evaluate_snapshot(value, planner_mode="live")
+            self.assertEqual(result["decision"], baseline["decision"])
+            self.assertEqual(result["planner"], {"source": "offline", "choice": "deadline",
+                "payment_date": value["purchase"]["desired_completion_date"]})
+            self.assertIn("ai_plan_unavailable", result["warnings"])
+
+    def test_missing_key_timeout_and_provider_error_use_the_same_fallback(self):
+        value = snapshot()
+        offline = evaluate_snapshot(value, planner_mode="offline")
+        for error in (LlmNotConfigured(), TimeoutError(), RuntimeError()):
+            with self.subTest(error=type(error)), patch("purchase_planner.llm_provider.call_text", side_effect=error):
+                result = evaluate_snapshot(value, planner_mode="live")
+            self.assertEqual(result["planner"], offline["planner"])
+            self.assertEqual(result["decision"], offline["decision"])
+            self.assertIn("ai_plan_unavailable", result["warnings"])
+
+    def test_late_payment_is_never_sent_to_live_provider(self):
+        value = snapshot(balance="10000.00", events=[event(direction="credit", offset=10)])
+        value["purchase"]["desired_completion_date"] = (REQUEST_DAY + timedelta(days=5)).isoformat()
+        with patch("purchase_planner.llm_provider.call_text") as model:
+            result = evaluate_snapshot(value, planner_mode="live")
+        model.assert_not_called()
+        self.assertEqual(result["decision"]["payment_plan"], [])
+        self.assertEqual(result["decision"]["earliest_date_for_full_payment"],
+                         (REQUEST_DAY + timedelta(days=10)).isoformat())
+        self.assertEqual(result["planner"], {"source": "offline", "choice": "defer", "payment_date": None})
 
     def test_model_cannot_select_option_that_misses_deadline(self):
         options = [{"id": "earliest", "date": "2026-01-05", "by_deadline": False}]

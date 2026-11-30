@@ -104,6 +104,10 @@ export default function FinancialFacts({ profile, records, api, refresh }: { pro
   function profileChange(key: keyof typeof profileForm, value: string) {
     dirty(); setProfileDirty(true); setBasisAcknowledged(false); setProfileForm({ ...profileForm, [key]: value })
   }
+  function purchaseChange(key: keyof typeof previewForm, value: string) {
+    setPreview(null); setForecast(null); setForecastError('')
+    setPreviewForm(previous => ({ ...previous, [key]: value }))
+  }
   async function evaluate() {
     if (evaluationPending.current || busy || unsaved || profileDirty || !coverageReady || editor != null) return
     let payload
@@ -149,13 +153,13 @@ export default function FinancialFacts({ profile, records, api, refresh }: { pro
             setPreview(null)
             setPreview(await api<Preview>(`${FACTS}/snapshots`, { method: 'POST', body: JSON.stringify(snapshotPayload(previewForm)) }, [422]))
           }) }}>
-            <label>Item<input required maxLength={160} value={previewForm.itemName} onChange={e => { setPreview(null); setPreviewForm({ ...previewForm, itemName: e.target.value }) }} /></label>
-            <label>Amount<input required inputMode="decimal" title="Use up to 17 whole digits and 2 decimal places." pattern="[0-9]{1,17}(\.[0-9]{1,2})?" value={previewForm.amount} onChange={e => { setPreview(null); setPreviewForm({ ...previewForm, amount: e.target.value }) }} /></label>
-            <div className="facts-grid"><label>Request date<input required type="date" value={previewForm.requestDate} onChange={e => { setPreview(null); setPreviewForm({ ...previewForm, requestDate: e.target.value }) }} /><small>Must match the saved balance observation.</small></label>
-              <label>Completion deadline<input required type="date" min={previewForm.requestDate} max={horizon || undefined} value={previewForm.desiredCompletionDate} onChange={e => { setPreview(null); setPreviewForm({ ...previewForm, desiredCompletionDate: e.target.value }) }} /></label></div>
-            <label>What matters most?<select value={previewForm.planningGoal} onChange={e => { setPreview(null); setPreviewForm({ ...previewForm, planningGoal: e.target.value }) }}><option value="earliest">Pay as soon as feasible</option><option value="flexibility">Keep cash available until the deadline</option><option value="defer">Prefer to defer this purchase</option></select></label>
-            <label>Same-day cash ordering<select value={previewForm.sameDayCashFlowOrdering} onChange={e => { setPreview(null); setPreviewForm({ ...previewForm, sameDayCashFlowOrdering: e.target.value }) }}><option value="">Conservative: debits before credits</option><option value="daily_netting_confirmed">I explicitly accept netting all cash flows within a day</option></select><small>Daily netting assumes same-day credits can cover same-day debits regardless of their actual timing.</small></label>
-            <button className="button primary" disabled={unsaved || profileDirty || editor != null} type="submit">Preview saved financial facts</button>
+            <label>Item<input required maxLength={160} disabled={busy} value={previewForm.itemName} onChange={e => purchaseChange('itemName', e.target.value)} /></label>
+            <label>Amount<input required inputMode="decimal" title="Use up to 17 whole digits and 2 decimal places." pattern="[0-9]{1,17}(\.[0-9]{1,2})?" disabled={busy} value={previewForm.amount} onChange={e => purchaseChange('amount', e.target.value)} /></label>
+            <div className="facts-grid"><label>Request date<input required type="date" disabled={busy} value={previewForm.requestDate} onChange={e => purchaseChange('requestDate', e.target.value)} /><small>Must match the saved balance observation.</small></label>
+              <label>Completion deadline<input required type="date" min={previewForm.requestDate} max={horizon || undefined} disabled={busy} value={previewForm.desiredCompletionDate} onChange={e => purchaseChange('desiredCompletionDate', e.target.value)} /></label></div>
+            <label>What matters most?<select disabled={busy} value={previewForm.planningGoal} onChange={e => purchaseChange('planningGoal', e.target.value)}><option value="earliest">Pay as soon as feasible</option><option value="flexibility">Keep cash available until the deadline</option><option value="defer">Prefer to defer this purchase</option></select></label>
+            <label>Same-day cash ordering<select disabled={busy} value={previewForm.sameDayCashFlowOrdering} onChange={e => purchaseChange('sameDayCashFlowOrdering', e.target.value)}><option value="">Conservative: debits before credits</option><option value="daily_netting_confirmed">I explicitly accept netting all cash flows within a day</option></select><small>Daily netting assumes same-day credits can cover same-day debits regardless of their actual timing.</small></label>
+            <button className="button primary" disabled={busy || unsaved || profileDirty || editor != null} type="submit">Preview saved financial facts</button>
             <button className="button primary" disabled={busy || unsaved || profileDirty || !coverageReady || editor != null} type="button" onClick={event => { if (event.currentTarget.form?.reportValidity()) void evaluate() }}>{busy && evaluationPending.current ? 'Evaluating forecast…' : 'Evaluate and save forecast'}</button>
             {!coverageReady && <small><a href="#expense-coverage">Confirm essential expense coverage</a> before evaluating a purchase.</small>}
             {(unsaved || profileDirty || editor != null) && <small>Save or close your record editor and save any changed account settings before previewing.</small>}

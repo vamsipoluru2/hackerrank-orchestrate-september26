@@ -6,6 +6,42 @@ Use Java 21, Node 22 with npm, and Python 3.10 or newer for the CSV runner. The 
 
 Follow the local-preview instructions to start PostgreSQL, the private Python engine, Spring Boot, and Vite in separate terminals. Keep the engine on loopback and give Java and Python the same service credential through the process environment. Local preview uses password sign-in with synthetic data. The normal profile uses email verification and OTP, and Google OAuth is optional. [Local preview](../product/backend/README.md#local-preview-with-password-sign-in) · [Engine setup and planner options](../code/docs/ENGINE_SERVICE.md) · [Email and Google sign-in setup](../product/backend/README.md#local-setup-for-both-email-and-google-login)
 
+From the repository root in PowerShell, install the pinned engine requirements
+once and start PostgreSQL. [Engine installation](../code/docs/ENGINE_SERVICE.md#install-and-start-locally-powershell-repository-root)
+
+```powershell
+python -m venv .venv-engine
+.\.venv-engine\Scripts\python.exe -m pip install -r code/requirements-service.txt
+docker compose -f product/compose.yaml -f product/compose.local.yaml up -d db
+```
+
+Set the same generated `ENGINE_SERVICE_TOKEN` in the Python and Java
+terminals using their local environments. Start each command in a separate
+terminal, initially at the repository root.
+
+```powershell
+$env:PLANNER_MODE = 'offline'
+.\.venv-engine\Scripts\python.exe code/engine_service.py
+```
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = 'local-preview'
+$env:ENGINE_ENABLED = 'true'
+$env:ENGINE_BASE_URL = 'http://127.0.0.1:8091'
+Set-Location product/backend
+.\mvnw.cmd spring-boot:run
+```
+
+```powershell
+Set-Location product/frontend
+npm ci
+npm run dev
+```
+
+Open the URL Vite prints. For live planning, configure the provider in
+the Python terminal and set `ENGINE_RESPONSE_TIMEOUT=15s` in Java's
+environment. [Live planner configuration](../code/docs/ENGINE_SERVICE.md#choose-a-purchase-planning-model)
+
 | From | Checks |
 | --- | --- |
 | Repository root | `python code/tests/run_offline.py` |

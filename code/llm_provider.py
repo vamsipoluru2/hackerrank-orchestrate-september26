@@ -65,8 +65,7 @@ def _post(payload: dict, *, timeout: float = 60) -> dict:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"Anthropic API error {exc.code}: {detail}") from exc
+        raise RuntimeError(f"Anthropic API returned HTTP {exc.code}.") from None
 
 
 def call_text(

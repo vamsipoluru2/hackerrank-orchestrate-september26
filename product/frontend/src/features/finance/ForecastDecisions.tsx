@@ -22,13 +22,15 @@ const assumptions: Record<string, string> = {
   supplied_data_only: 'Uses only the financial facts supplied in this snapshot.',
   no_recurrence_inference: 'No recurring income or expense inference.',
   full_payment_only: 'Full payment now or later only; no installments or spending cuts.',
-  ai_plan_unavailable: 'The planner could not return a verified choice. The affordability calculation is still shown.',
+  ai_plan_unavailable: 'The AI planner was unavailable. The app used its verified forecast.',
 }
 export function ForecastResult({ summary, archived = false }: { summary: ForecastSummary; archived?: boolean }) {
   const decision = summary.result.decision
   const planner = summary.result.planner
   const advisory = decision.affordability_status === 'affordable_later' && !decision.completes_by_deadline
   const canShowRecommendation = !archived && !advisory
+  const selected = canShowRecommendation && decision.completes_by_deadline ? planner : undefined
+  const showEngineExplanation = !selected || selected.payment_date === decision.earliest_date_for_full_payment
   return <article className="readiness" aria-label="Saved forecast decision">
     <p className="eyebrow">FORECAST DECISION · HISTORICAL SNAPSHOT</p><h3>{summary.purchase.item_name}: {statuses[decision.affordability_status]}</h3>
     <p>Evaluation recorded at <time dateTime={summary.evaluatedAt}>{new Date(summary.evaluatedAt).toLocaleString()}</time>. Balance observed / purchase requested: {summary.purchase.request_date}.</p>
@@ -39,8 +41,9 @@ export function ForecastResult({ summary, archived = false }: { summary: Forecas
       <dt>Earliest feasible full-payment date</dt><dd>{decision.earliest_date_for_full_payment ?? 'None within the forecast horizon'}</dd>
       <dt>Completion deadline</dt><dd>{summary.purchase.desired_completion_date} · {decision.completes_by_deadline ? 'Met by the forecast plan' : 'Not met by the forecast plan'}</dd>
       <dt>Forecast through</dt><dd>{summary.result.forecast_end_date}</dd></dl>
-    {canShowRecommendation && planner && <p><strong>{planner.source === 'llm' ? 'AI planner' : 'Offline preview'}</strong> · {planner.choice === 'defer' ? 'Defer this purchase.' : `Recommended payment date: ${planner.payment_date}.`}</p>}
-    {canShowRecommendation && <p>{decision.decision_explanation}</p>}
+    {selected && <p><strong>{selected.source === 'llm' ? 'AI planner' : 'Deterministic planner'}</strong> · {selected.choice === 'defer' ? 'Defer this purchase. The amounts above show the projected capacity.' : `Recommended payment date: ${selected.payment_date}.`}</p>}
+    {canShowRecommendation && showEngineExplanation && <p>{decision.decision_explanation}</p>}
+    {selected?.payment_date && !showEngineExplanation && <p>The selected date meets your deadline and keeps your recorded reserve intact in this forecast.</p>}
     {advisory && <p>The later date is a conditional estimate. No payment recommendation meets the requested deadline.</p>}
     {archived && <p>Review current essential expenses and run a new forecast before using a saved result.</p>}
     <h4>Assumptions and warnings</h4>
