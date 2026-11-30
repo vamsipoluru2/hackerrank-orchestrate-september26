@@ -105,24 +105,6 @@ guide](docs/ENGINE_SERVICE.md) and [the structured adapter guide](docs/STRUCTURE
 
 ## Evaluation
 
-Run the public, development, and bulk benchmarks from `code/`. Choose a fresh
-output directory to keep prior artifacts intact.
-
-```sh
-python -m evaluation.phase4a.run --suite baseline --output-dir path/to/new-run
-```
-
-From the repository root, these diagnostics use the existing saved sample
-artifact, dataset, and synthetic fixtures.
-
-```sh
-python code/evaluation/tools/compare_samples.py
-python code/evaluation/tools/debug_request.py request_01
-python code/evaluation/tools/compare_planners.py
-python code/evaluation/tools/synthetic_benchmark.py
-```
-
-The [six starter cases](evaluation/history/rebuild_starter_cases.json) and earlier
-reports are in `evaluation/history/`. The [frozen holdout](evaluation/final_engine/holdout/results.json),
-[latest release corrections](evaluation/release_blockers/REPORT.md), and
-[submission usage report](evaluation/usage_report.md) remain in their existing locations.
+[Benchmarks](../docs/BENCHMARKS.md) has the runner, diagnostic commands, published
+results, and archive instructions. Regression inputs and the [six starter cases](evaluation/fixtures/rebuild_starter_cases.json)
+are versioned in `evaluation/fixtures/`. [Submission usage report](evaluation/usage_report.md)

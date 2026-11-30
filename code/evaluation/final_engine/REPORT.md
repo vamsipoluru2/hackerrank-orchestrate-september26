@@ -20,7 +20,7 @@ The tests added the ledger cases, promoted the two verified D10 and D13 regressi
 | 4D | 7.43% / 4 of 25 | 5.15% / 63 of 76 | 4/37 | 0/187 |
 | Final | 7.43% / 4 of 25 | 1.73% / 71 of 76 | 4/37 | 0/187 |
 
-Amount error is mean normalized absolute safe-to-pay error. All 25 public rows reproduced their Phase 4D predictions. All 80 development cases and 250 original bulk IDs produced results. Eight development cases changed, with all four D10 and all four D13 cases now matching all six fields. The 33 independently reserve-safe development plans were retained. D08 stayed correct. Two bulk rows changed amount after a scheduled retry with no confirmed identity was retained alongside the same-day recurring debit. All 187 bulk plans passed forecast reserve, deadline and eligibility checks. Bulk accuracy labels are unavailable. [4A](../phase4a/BASELINE_REPORT.md) · [4B](../phase4b/REPORT.md) · [4C](../phase4c/REPORT.md) · [4D](../phase4d/REPORT.md) · [Final bulk CSV](after/bulk_predictions.csv)
+Amount error is mean normalized absolute safe-to-pay error. All 25 public rows reproduced their Phase 4D predictions. All 80 development cases and 250 original bulk IDs produced results. Eight development cases changed, with all four D10 and all four D13 cases now matching all six fields. The 33 independently reserve-safe development plans were retained. D08 stayed correct. Two bulk rows changed amount after a scheduled retry with no confirmed identity was retained alongside the same-day recurring debit. All 187 bulk plans passed forecast reserve, deadline and eligibility checks. Bulk accuracy labels are unavailable. [Phase 4 report recovery](../../../docs/BENCHMARKS.md#recover-historical-evidence) · [Final bulk CSV](after/bulk_predictions.csv)
 
 | Final check | Public | Development | Holdout |
 | --- | ---: | ---: | ---: |
@@ -43,7 +43,7 @@ The holdout returned 39 completed decisions and one incomplete response, with no
 
 ## Release limitations
 
-- **D02 grocery uncertainty remains.** The four independent development shortfalls are INR 6,230–7,784. The website requires confirmation and the CSV gives a conditional explanation. The numerical CSV forecast still lacks those realized expenses. [Phase 4D trade-off](../phase4d/REPORT.md)
+- **D02 grocery uncertainty remains.** The four independent development shortfalls are INR 6,230–7,784. The website requires confirmation and the CSV gives a conditional explanation. The numerical CSV forecast still lacks those realized expenses. [Phase 4D report recovery](../../../docs/BENCHMARKS.md#recover-historical-evidence)
 - **Holdout payroll release blocker.** All four H02 payroll variants missed termination of one household income stream. Same-scope, same-source conflict resolution kept the salary change and lost the paired termination. The engine then used an unsupported April 8 credit and offered early payments. Independent shortfalls were INR 15,000–18,900. [Conflict handling](../../facts.py#L160) · [Holdout rows](holdout/holdout_predictions.jsonl)
 - **Holdout FX release blocker.** H09-02 through H09-04 produced completed capacity figures using fallback rate dates or directions when the reference required the exact dated quote. These cases emitted no schedule. They still failed missing-information detection. [FX converter](../../fx.py) · [Holdout rows](holdout/holdout_predictions.jsonl)
 

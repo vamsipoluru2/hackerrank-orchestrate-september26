@@ -1,0 +1,12 @@
+.env
+.env.*
+.local/
+node_modules/
+dist/
+*.tsbuildinfo
+playwright-report/
+test-results/
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx

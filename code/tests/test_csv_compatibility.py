@@ -17,8 +17,8 @@ import message_extraction
 import vision_extraction
 
 ROOT = Path(__file__).resolve().parents[2]
-HISTORICAL_FIXTURE = ROOT / "code/evaluation/sample_output.csv"
-FIXTURE = ROOT / "code/evaluation/phase4d/after/public_predictions.csv"
+HISTORICAL_FIXTURE = ROOT / "code/evaluation/fixtures/sample_output.csv"
+FIXTURE = ROOT / "code/evaluation/fixtures/phase4d_public_predictions.csv"
 
 
 @unittest.skipUnless(FIXTURE.exists() and HISTORICAL_FIXTURE.exists() and (ROOT / "dataset/sample_requests.csv").exists(),

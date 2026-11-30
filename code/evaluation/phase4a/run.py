@@ -93,7 +93,7 @@ def reproduce_csv(destination, *, public):
         ))
 
     _jsonl(destination / f"{stem}_assessment.jsonl", artifacts)
-    saved = ROOT / ("code/evaluation/sample_output.csv" if public else "output.csv")
+    saved = ROOT / ("code/evaluation/fixtures/sample_output.csv" if public else "output.csv")
     result = summarize(artifacts)
     result["reproduction"] = {
         "output_header": list(header), "distinct_ids": len(by_id),

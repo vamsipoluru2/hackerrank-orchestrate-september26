@@ -197,18 +197,16 @@ Consequently real Gmail OTP delivery/new interactive login remains blocked or
 unverified until the local sender configuration is corrected. This is separate
 from the passing isolated engine flow, whose outbound mail is explicitly mocked.
 
-## Manual browser verification — not executed
-
-Browser automation exposed no apps/browsers, so there are no browser screenshots
-or verified clicks. Component rendering and HTTP evidence are separate checks.
+## Manual browser verification
 
 1. Open **http://127.0.0.1:5173** consistently. Log into a dedicated synthetic
    test account through normal email/password/OTP; do not use personal finances.
 2. Save INR balance `50000.00`, reserve `10000.00`, observation `2026-10-20`,
    explicitly confirm settled-cash basis. Add the synthetic bill and salary from
    the table above: proper settlement date, INR, scheduled, confirmed, not already
-   in opening balance; choose salary for income. Explicitly confirm coverage
-   through `2027-01-18` only after reviewing the test facts.
+   in opening balance; choose salary for income. After reviewing the test facts,
+   confirm coverage through `2027-01-18` and enter the weekly allowance or an
+   explicit zero if all essentials are already listed.
 3. Preview a purchase with request `2026-10-20`, deadline `2026-11-19` and price
    `15000.00`. Readiness alone must not create a decision. Then click **Evaluate
    and save forecast**: expect Affordable now, safe `15000.00`, earliest

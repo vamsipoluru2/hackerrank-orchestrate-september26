@@ -30,7 +30,7 @@ Restart the Python engine to apply configuration changes.
 
 `PLANNER_MODE=offline` uses a rule-based policy. To compare either provider
 with that policy on synthetic options, see the
-[purchase planner benchmark](../evaluation/tools/PLANNER_MODEL_COMPARISON.md).
+[purchase planner benchmark](../../docs/BENCHMARKS.md).
 
 ```powershell
 python -m venv .venv-engine
@@ -99,7 +99,7 @@ acknowledgement. Earlier obligations must maintain reserve before salary arrives
 a discretionary later purchase can follow that day's actually settled salary.
 This does not infer bank timestamps. Explicit daily netting is optional and
 disclosed by `same_day_flows_netted_as_confirmed`. The default warns
-`same_day_debits_before_credits`. Legacy CSV netting remains unchanged.
+`same_day_debits_before_credits`.
 
 ## Example calls (another PowerShell terminal)
 
@@ -176,10 +176,9 @@ Remove-Item Env:ENGINE_SERVICE_TOKEN
 Remove-Item Env:ENGINE_PORT -ErrorAction SilentlyContinue
 ```
 
-Do not stop Java, Vite or PostgreSQL to stop this Python service. No volumes,
-user accounts or financial records need cleanup. The Java client/validator now
-exists. Task 14 adds [fact capture and snapshot assembly](../../product/docs/FINANCIAL_FACTS.md).
-Frontend collection and live orchestration remain before switching the purchase endpoint.
+Java, Vite, and PostgreSQL run in separate processes. The
+[forecast endpoint](../../product/docs/ENGINE_DECISIONS.md) uses the Java client
+for private engine calls and saves validated results.
 
 Framework references: [Flask installation](https://flask.palletsprojects.com/en/stable/installation/),
 [Waitress project](https://pypi.org/project/waitress/). Supported-version claims

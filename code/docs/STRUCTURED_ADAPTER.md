@@ -1,9 +1,8 @@
 # Structured adapter V1
 
 `structured_adapter.evaluate_snapshot(snapshot)` accepts a JSON-shaped in-memory
-dictionary and returns a new JSON-serializable dictionary. It has no HTTP, DB,
-filesystem, cache, environment-secret, upload, model, or external dependency path.
-Import it with `code/` on Python's module path, matching the existing modules.
+dictionary and returns a new JSON-serializable dictionary. Import it with
+`code/` on Python's module path. Its default planner mode is off.
 
 ```python
 from structured_adapter import evaluate_snapshot
@@ -18,9 +17,8 @@ else:
 The base request/response examples and ownership design are in
 `product/docs/engine-integration.md`. Schema version is `1.0`, engine version is
 `structured-v1.1.0`, and capability is `structured_full_payment_v1`. This is an
-in-memory entry point. The separate private transport is documented in
-[ENGINE_SERVICE.md](ENGINE_SERVICE.md). Task 13 adds a tested Java client;
-the live website purchase endpoint does not call it yet.
+in-memory entry point. The [private service](ENGINE_SERVICE.md) exposes the
+adapter to the Java client used by the website's forecast endpoint.
 
 ## Explicit guards resolving gaps in the proposed contract
 
@@ -39,12 +37,10 @@ the live website purchase endpoint does not call it yet.
   This is a date-only policy, not a claim to know bank transaction timestamps.
   Explicit `daily_netting_confirmed` enables daily netting and always adds
   `same_day_flows_netted_as_confirmed` to warnings. The default adds
-  `same_day_debits_before_credits`. CSV retains its original daily netting.
+  `same_day_debits_before_credits`.
 - The adapter also applies the existing `is_payment_schedule_safe` check to a
-  selected plan across the entire window, including before a wait date. The
-  legacy planner's wait branch omits that check. This guard prevents a structured
-  result from certifying safety where the baseline already breaches reserve;
-  it does not change the legacy CSV algorithm or outputs.
+  selected plan across the entire window, including before a wait date.
+  An after-deadline capacity date is returned separately from the payment plan.
 
 These are conservative capability guards, not inferred income or event timing.
 Other future-income classes and actual intraday timestamps need a separately agreed
@@ -61,8 +57,8 @@ use that same currency. No exchange-rate conversion is attempted.
   this is a valid unfavorable financial position.
 - Request date and same-date balance observation are explicit ISO dates;
   assembly time is an explicit UTC ISO timestamp. The clock is never read by
-  calculation. Deadline is required within the fixed 90-day horizon and remains
-  soft for a later full payment, with `completes_by_deadline` and a warning.
+  calculation. The deadline is required within the fixed 90-day horizon.
+  A later capacity date is informational and has an empty payment plan.
 - Explicit settled-cash basis, essential/expected-debit coverage through day 90,
   and a real event list (possibly empty) are required. Historical settled events
   must be included in the balance; unsettled events must not be included.
@@ -71,8 +67,9 @@ use that same currency. No exchange-rate conversion is attempted.
   Confirmation, balance inclusion, missing amounts/dates, or expense coverage
   that cannot be understood returns incomplete, not an unsafe financial guess.
 - Debit-first checkpoints, optional daily netting and reserve checks reuse the simulator. Full payment
-  now/later and `not_affordable` are supported. No recurrence inference,
-  installments, partial payment, spending cuts, FX, or AI calls are enabled.
+  now/later and `not_affordable` are supported. Recurrence inference,
+  installments, partial payments, spending changes, and FX are outside this contract.
+  The optional planner receives only engine-validated purchase options.
 - Input problems return `inputs_incomplete`, `invalid_input`, or
   `unsupported_capability`, always with `decision: null`. Errors include fixed
   field paths/reasons without echoing submitted values. Unexpected engine
@@ -111,7 +108,5 @@ Before refactoring, the current sample run was additionally captured and matched
 byte-for-byte after refactoring. These are compatibility checks, not evidence of
 correct predictions on unseen requests.
 
-The private HTTP wrapper now exists: see [ENGINE_SERVICE.md](ENGINE_SERVICE.md).
-The Java client/result validator is now implemented and tested independently.
-Task 14 now provides [authenticated fact capture and owner-scoped assembly](../../product/docs/FINANCIAL_FACTS.md).
-Frontend collection and live engine orchestration remain required before cutover.
+The website's [financial facts API](../../product/docs/FINANCIAL_FACTS.md) supplies
+owner-scoped data for the structured evaluator.

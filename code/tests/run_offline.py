@@ -19,7 +19,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pattern", default="test_*.py")
     args = parser.parse_args()
-    protected = [ROOT / name for name in ("output.csv", "code.zip", "code/evaluation/sample_output.csv",
+    protected = [ROOT / name for name in ("output.csv", "code.zip", "code/evaluation/fixtures/sample_output.csv",
                   "code/evaluation/usage_report.md", "code/cache/message_facts.json", "code/cache/image_facts.json")]
     hashes = {p: hashlib.sha256(p.read_bytes()).digest() for p in protected if p.exists()}
     with tempfile.TemporaryDirectory(prefix="buyorwait-offline-tests-") as work:

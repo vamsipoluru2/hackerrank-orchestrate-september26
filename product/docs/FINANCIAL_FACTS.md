@@ -230,7 +230,7 @@ From product/backend:
 Default verify explicitly skips PostgreSQL opt-ins and the real Python smoke;
 the separate isolated runner must pass before claiming migration verification.
 
-## Precise frontend work needed next
+## Frontend workflow
 
 1. Financial setup: homeCurrency, decimal-string currentBalance/minimumReserve,
    balanceAsOfDate, explicit settled-cash balanceBasis acknowledgement.
@@ -244,6 +244,5 @@ the separate isolated runner must pass before claiming migration verification.
    all essential/expected dated debits through requestDate+90, even for an empty list.
 5. Purchase preview: itemName, amount string, requestDate, desiredCompletionDate,
    optional explicit daily-netting acknowledgement. Default is conservative.
-6. Render field-specific 400/422 issues and unsupported capability distinctly;
-   ready means facts are assembled, **not** an affordability decision. Existing
-   purchase/history UI still uses the legacy endpoint until a separate rollout.
+6. Readiness confirms that saved facts can form a snapshot. To calculate and
+   save a forecast, use the [engine decisions endpoint](ENGINE_DECISIONS.md).

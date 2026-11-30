@@ -1,0 +1,11 @@
+.env
+.env.*
+.local/
+pgdata/
+postgres-data/
+target/
+*.class
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
