@@ -1,4 +1,4 @@
-# Authenticated forecast decisions (Task 16)
+# Authenticated forecast decisions
 
 React -> Spring Boot -> private Python -> Spring Boot -> PostgreSQL is now
 connected for `structured_full_payment_v1`. Legacy `POST /api/decisions/check`
@@ -21,7 +21,8 @@ snapshot preview, **not** a client-uploaded snapshot or result:
   "amount": "15000.00",
   "requestDate": "2026-10-20",
   "desiredCompletionDate": "2026-11-19",
-  "sameDayCashFlowOrdering": null
+  "sameDayCashFlowOrdering": null,
+  "planningGoal": "earliest"
 }
 ```
 
@@ -36,7 +37,7 @@ snapshot preview, **not** a client-uploaded snapshot or result:
 - **400** malformed/invalid purchase fields: `{code:"invalid_input",fields:[...]}`.
   Validated Python invalid-input responses use the evaluation envelope with
   outcome `invalid_input`. No input problem is saved as a financial decision.
-- **GET /api/v1/engine-decisions**: 200 array of latest **20** own summaries,
+- **GET /api/v1/engine-decisions**: compatibility endpoint returning a 200 array of the latest **20** summaries,
   ordered by record time then ID descending. No full event snapshots in the list.
 - **GET /api/v1/engine-decisions/{uuid}**: 200 `{summary,snapshot}` for an owned
   historical record. Unknown and foreign UUIDs both return 404; malformed UUIDs
@@ -65,6 +66,21 @@ idempotency key: explicit repeated successful evaluations produce separate rows.
 React disables financial controls and uses an immediate submission guard while
 evaluation is pending. Separate tabs or direct callers can still submit twice.
 
+## Paginated forecast history
+
+The website calls `GET /api/v1/engine-decisions/page?page=0&size=10`.
+Pages are zero-based with a fixed size of 10. The database filters the complete
+owned collection and orders by creation time descending, then ID descending.
+Optional `q` searches item names case-insensitively with a 160-character limit.
+`status` accepts `affordable_now`, `affordable_later`, or `not_affordable`.
+The response contains `items`, `page`, `size`, `totalElements`, `totalPages`,
+`hasNext`, and `hasPrevious`. The detail route uses the existing UUID read.
+
+The optional `planningGoal` field accepts `earliest`, `flexibility`, or `defer`.
+The engine validates financial eligibility and goal alignment before accepting
+a live model selection. The API stores the final recommendation with its source
+and fallback warning. [Planner configuration](../../code/docs/ENGINE_SERVICE.md#choose-a-purchase-planning-model)
+
 ## Transactions and historical meaning
 
 `EngineDecisionService.evaluate` uses NOT_SUPPORTED, suspending any outer
@@ -85,17 +101,16 @@ snapshot is what gets saved. No fresh-data claim is made at persistence time.
 `evaluatedAt` is the V6 `created_at` timestamp: Java's time recording a validated
 completed evaluation, not a Python-measured computation start/end timestamp.
 The snapshot separately records `assembled_at` and its explicit observation and
-purchase dates. The UI labels all results as historical snapshots and shows
-their recorded time; facts may change during or after evaluation. Money and
-payment execution are untouched. Existing explicit-date/replay policy remains:
-request date must match the observed balance, but need not equal today's date.
+purchase dates. The forecast detail page labels the result as a previous
+assessment and shows its recorded time. A purchase request uses the observed
+balance date, which may be different from the current date.
 
 V6's privacy/retention boundaries remain as documented in FINANCIAL_FACTS.md:
 bounded item context and financial JSON, opaque subject references, no auth
 material, no automatic retention expiry or additional at-rest encryption.
-History is bounded by row count, with at most 1,000 events per snapshot; listing
-still loads those stored JSON rows inside its 5-second read transaction before
-producing summaries. Transaction timeouts are not absolute process kill limits.
+Saved snapshots have at most 1,000 events. The history list maps each page of
+stored JSON rows to summaries inside a 5-second read transaction. The detail
+endpoint returns the original snapshot.
 
 ## Local startup and shutdown (PowerShell)
 
@@ -151,9 +166,9 @@ python product/backend/scripts/verify-engine-decisions.py
 
 The integration runner generates an environment-only service secret, launches
 private Python on a random loopback port, and reuses the Task 14 disposable
-PostgreSQL runner/strict datasource-name guard. It runs 27 database/HTTP tests:
-Task 14 migrations/facts (13), engine decision PostgreSQL cases (13) and the real
-HTTP scenario (1). The real HTTP test starts Spring Boot on a random local port,
+PostgreSQL runner and strict test datasource guard. It covers financial facts,
+engine persistence, and real HTTP scenarios, including pagination. The HTTP
+suite starts Spring Boot on a random local port,
 registers two synthetic accounts through actual registration/email-code/login
 OTP routes, uses independent cookie jars and fresh CSRF tokens, calls real
 Python and verifies persistence/history/owner rejection. Only outbound email is
@@ -178,54 +193,14 @@ observation; and logout access 403. Stub/client and PostgreSQL tests cover timeo
 unavailability, invalid response, capacity/authentication failures, sanitized
 unexpected errors, response validation and unchanged legacy history.
 
-Standard Maven verify reports 129 tests / 103 executed / 26 skipped because
-conditional parameterized PostgreSQL methods are counted as single skips.
-The separate runner expands/runs 27 cases with no skips. Five earlier email-DB
-opt-ins and the earlier client-only Python smoke are not rerun here; this task's
-real HTTP test is a separate, broader end-to-end check. Frontend has 16 focused
-tests plus the production build. Python offline 136 tests and HTTP 31 tests pass.
-During concurrent suite execution one existing spawned-worker error test exceeded
-its deadline; the unchanged HTTP suite passed when rerun alone. Tight Windows
-worker-startup timing under load remains a limitation, not a changed deadline.
-
-Final development-service check: private Python health is HTTP 200 and backend
-readiness is HTTP 200; PostgreSQL is healthy and V1–V6 validate at startup. The
-backend's **overall** `/actuator/health` currently returns **503**: its existing
-mail health check logged `jakarta.mail.AuthenticationFailedException`. Existing
-Gmail credentials were reused, not changed, and no mail check was disabled.
-Consequently real Gmail OTP delivery/new interactive login remains blocked or
-unverified until the local sender configuration is corrected. This is separate
-from the passing isolated engine flow, whose outbound mail is explicitly mocked.
+The standard Maven run skips opt-in database and real-engine tests unless
+their test environments are configured. The isolated runner enables the
+database and HTTP suites it owns. The earlier integration run used a mocked
+mail sender. External Gmail OTP delivery remains unverified. [Current verification
+results](../../docs/BENCHMARKS.md#website-and-local-qwen-evaluation)
 
 ## Manual browser verification
 
-1. Open **http://127.0.0.1:5173** consistently. Log into a dedicated synthetic
-   test account through normal email/password/OTP; do not use personal finances.
-2. Save INR balance `50000.00`, reserve `10000.00`, observation `2026-10-20`,
-   explicitly confirm settled-cash basis. Add the synthetic bill and salary from
-   the table above: proper settlement date, INR, scheduled, confirmed, not already
-   in opening balance; choose salary for income. After reviewing the test facts,
-   confirm coverage through `2027-01-18` and enter the weekly allowance or an
-   explicit zero if all essentials are already listed.
-3. Preview a purchase with request `2026-10-20`, deadline `2026-11-19` and price
-   `15000.00`. Readiness alone must not create a decision. Then click **Evaluate
-   and save forecast**: expect Affordable now, safe `15000.00`, earliest
-   `2026-10-20`, explanation, assumptions, engine version and recorded time.
-4. During evaluation, verify financial controls are disabled and repeated clicks
-   produce only one POST. No legacy POST should be sent by the forecast button.
-5. Explicitly evaluate `25000.00` and `100000.00`: expect later on `2026-10-30`
-   and not affordable, respectively. All three should appear in **Forecast
-   decision history**, separate from **Legacy decision history**.
-6. Refresh and open saved forecast detail. Save a new observed balance or edit
-   a record. Old forecasts must retain their original values/time and historical
-   label; a new evaluation should return actionable incomplete/stale facts until
-   inclusion and expense coverage are explicitly reconfirmed.
-7. Try `1.001` or an invalid deadline: expect validation, not “engine unavailable”.
-   Stop only the private engine and evaluate complete facts: expect a service
-   error, no negative financial decision or automatic retry. Check history before
-   resubmitting after any uncertain network/write failure. Restart the helper
-   with the backend stopped to restore a shared ephemeral credential.
-8. In a second synthetic account, confirm forecast history contains no first-user
-   entries and direct access to its saved UUID fails. Log out and verify protected
-   data disappears. Check console/network errors without copying credentials,
-   cookies or tokens. Remove only your own test records if cleanup is desired.
+Follow the [synthetic demo scenarios](../../docs/DEMO.md) in the Docker site.
+For automated coverage of pagination, per-user isolation, and forecast forms,
+run the [Docker browser regression](../../docs/DEVELOPMENT.md#run-the-docker-browser-regression).

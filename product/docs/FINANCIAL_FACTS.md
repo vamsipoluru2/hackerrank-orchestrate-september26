@@ -1,9 +1,8 @@
-# Engine-ready financial facts and snapshots (Task 14)
+# Financial records, facts, and snapshots
 
-These authenticated APIs capture the narrow `structured_full_payment_v1` facts.
-They do not call Python, calculate affordability, save a decision on preview,
-or replace `POST /api/decisions/check`. React and login behavior are unchanged.
-The optional engine client need not be enabled for these APIs.
+These authenticated APIs capture the facts needed for `structured_full_payment_v1`.
+Preview validates facts without calling Python or saving a decision. The optional
+engine client need not be enabled for these APIs.
 
 ## Schema and legacy data
 
@@ -42,6 +41,11 @@ requests; no security rules or authentication routes were changed.
 | PUT /profile | Explicit financial setup and a new balance observation |
 | PUT /coverage | Declare coverage through a supplied date, or withdraw acknowledgement |
 | GET /records | Own records, including their nullable engine metadata |
+| GET /records/page | Search, filter, sort, and page through owned records |
+| GET /records/summary | Full record count and upcoming amounts by currency |
+| GET /records/{id} | Complete owned record for the editor |
+| POST /records | Create the ledger entry and its financial facts |
+| PUT /records/{id}/entry | Edit the ledger entry and its financial facts |
 | PUT /records/{id} | Attach/correct engine facts for an existing owned record |
 | POST /snapshots | Assemble a read-only preview; no engine call/history write |
 
@@ -97,14 +101,14 @@ overwrite them. The new list returns amount as a decimal string and adds
 Coverage example, submitted **after** records have been captured/reconciled:
 
 ```json
-{"expectedDebitsCompleteThrough":"2027-01-17","confirmedByUser":true}
+{"expectedDebitsCompleteThrough":"2027-01-17","confirmedByUser":true,"weeklyEssentialAllowance":"0.00"}
 ```
 
-This means all expected debits and essential spending through that date are
-represented, including an explicit assertion that none are expected if the list
-is empty. It is a user declaration, not independently verified banking coverage.
-No recurring expense/income inference or daily allowance is generated. Partial
-coverage or confirmedByUser:false is saved but cannot yield a ready snapshot.
+This is a user declaration of expected debits and essential spending through
+the supplied date. A weekly allowance accounts for unlisted essentials. Zero
+means the user has already listed them. A positive allowance becomes forecast
+debits in the assembled snapshot. Partial coverage or `confirmedByUser:false`
+can be saved and cannot produce a ready snapshot.
 
 Profile updates create a new observation even on the same date. Reconfirm each
 relevant record's inclusion afterward. Legacy profile writes clear V1 setup;
@@ -145,6 +149,28 @@ belong to each request and its stored snapshot, not a global recurring schedule.
 - **400 invalid_input** for malformed/types/range/cross-field errors. The scoped
   advice supplies safe field reasons without echoing submitted/rejected values.
 - No failure or missing fact becomes a not-affordable financial decision.
+
+## Workspace records API
+
+`GET /records/page?page=0&size=12` returns `items`, `page`, `size`,
+`totalElements`, `totalPages`, `hasNext` and `hasPrevious`. Pages are zero-based
+and use a fixed size of 12. Optional filters apply before pagination.
+
+- `q` searches the description, case-insensitively, up to 160 characters.
+- `kind` accepts `INCOME`, `EXPENSE` or `BILL`. `status` accepts `UPCOMING` or `SETTLED`.
+- `sort` accepts `due` (default), `due_desc`, `newest` or `amount`. Amounts sort
+  within currency groups. Each sort has an ID tie-breaker.
+
+`GET /records/summary` returns the owner's complete record count and upcoming
+income and expense amounts grouped by recorded currency. Rows with unknown
+currency contribute to counts only. The page's active search and filters do not
+change these totals.
+
+`POST /records` and `PUT /records/{id}/entry` accept `{record, facts}`.
+`record` contains kind, label, decimal-string amount, due date, status,
+flexible and protectedExpense. `facts` uses the settlement/currency example
+above. Creation returns 201 and editing returns 200. The ledger and facts
+are validated and saved together. Record deletion still uses `DELETE /api/records/{id}`.
 
 ## Snapshot consistency and storage boundaries
 
@@ -236,8 +262,8 @@ the separate isolated runner must pass before claiming migration verification.
    balanceAsOfDate, explicit settled-cash balanceBasis acknowledgement.
 2. Record editing: existing kind/label/amount/dueDate/status plus separate
    settlementDate, currency, cashState, confirmation, incomeKind for income,
-   includedInOpeningBalance. Create base records using the existing API, then
-   save facts; keep money as strings without Number()/parseFloat conversion.
+   includedInOpeningBalance. Use the workspace record routes to save the entry
+   and facts together. Keep money as strings throughout.
 3. Show unknown/null and balanceInclusionCurrent:false as needing confirmation.
    A new balance observation requires inclusion review, not automatic reuse.
 4. After edits, collect expectedDebitsCompleteThrough and confirmedByUser covering

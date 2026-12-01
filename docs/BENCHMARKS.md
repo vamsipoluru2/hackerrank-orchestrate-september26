@@ -11,6 +11,23 @@ The published metrics use the deterministic engine and offline evidence. Develop
 
 The normalized amount metric averages absolute safe-to-pay error divided by the requested amount. All 355 public, development, and bulk predictions and explanations matched the pre-cleanup checkout. Four development cases still breach reserve when checked against independently realized grocery expenses. [Published run](../code/evaluation/final_engine/after/results.json) · [Original baseline](../code/evaluation/phase4a/baseline/results.json) · [Frozen holdout](../code/evaluation/final_engine/holdout/results.json) · [Release corrections](../code/evaluation/release_blockers/REPORT.md)
 
+## Website and local Qwen evaluation
+
+A local Docker run exercised 36 assessments over ten synthetic ledgers. An independent integer-rupee reference was frozen before testing. The reference checked the reserve at each daily checkpoint and simulated full payment on candidate dates. Cases covered same-day ordering, unsupported income, essential allowances, reserve boundaries, missed deadlines, and the three purchase preferences.
+
+| Metric | Observed result |
+| --- | --- |
+| Financial forecast and final recommendation | 36/36 matched the independent reference |
+| Offline baseline | 36/36 matched on the same input snapshots |
+| Qwen invocation | 23/36 assessments reached the model |
+| Raw Qwen goal alignment in diagnostic replays | 16/23 (69.6%) |
+| Rule-based fallbacks in the original browser run | 7/23 attempted calls (30.4%) |
+| Median replay inference / browser end-to-end time | 1.46 s / 2.15 s |
+
+The model was Qwen2.5-0.5B-Instruct running locally through llama.cpp. Raw alignment and inference timing came from separate diagnostic replays of the same snapshots. Final recommendations and fallbacks came from the original browser run. The model added no observed recommendation accuracy over the offline policy on this suite.
+
+After the interface restructure, all 36 saved snapshots reproduced their deterministic results. A separate Docker browser regression exercised record CRUD, owner isolation, the two-step assessment, 25 records and 21 forecasts across three pages each, mobile layout, a verified live choice, and a labeled fallback. The release verification included 149 Java tests, 23 frontend unit tests, 32 Python service tests, and 232 Python core tests with the expected D02 failure. [Browser regression source](../product/frontend/tests/workspace.browser.mjs) · [Earlier release measurements](RELEASE_REPORT.md#measured-latency)
+
 ## Reproduce the public, development, and bulk runs
 
 From `code/`, use a new output directory for every run.

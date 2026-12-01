@@ -15,7 +15,23 @@ The demo binds Nginx to `127.0.0.1`. Nginx, Java, and Python share a network nam
 
 ### Optional Qwen timing in Docker
 
-Put the model GGUF in a local folder outside the repository. In the demo env file set `PLANNER_MODE=live`, `PLANNER_PROVIDER=llama_cpp`, `PLANNER_MODEL=qwen2.5-0.5b`, and `ENGINE_RESPONSE_TIMEOUT=15s`. After starting Compose, attach an optional llama.cpp container to the engine's existing network namespace. Replace `$modelDir` with the absolute directory on your machine.
+If llama.cpp already runs on the Docker Desktop host, set `PLANNER_MODE=live`,
+`PLANNER_PROVIDER=llama_cpp`, `PLANNER_MODEL` to its model alias,
+`PLANNER_LOCAL_URL=http://host.docker.internal:8081`, and
+`ENGINE_RESPONSE_TIMEOUT=15s` in the demo env file. Use the port configured
+on your local llama.cpp server.
+
+Recreate the services that share the engine's network namespace after editing
+the env file.
+
+```powershell
+docker compose --env-file .local/demo.env -p buyorwait-demo -f product/compose.yaml up -d --no-deps --force-recreate --wait engine api web
+```
+
+For a llama.cpp container that shares the engine's network namespace, use
+`PLANNER_LOCAL_URL=http://127.0.0.1:8081` and set `PLANNER_MODEL=qwen2.5-0.5b`.
+Put the model GGUF in a local folder outside the repository. Replace
+`$modelDir` with that folder's absolute path and run this after starting Compose.
 
 ```powershell
 $engine = docker compose --env-file .local/demo.env -p buyorwait-demo -f product/compose.yaml ps -q engine
@@ -87,6 +103,33 @@ environment. [Live planner configuration](../code/docs/ENGINE_SERVICE.md#choose-
 
 PostgreSQL-backed and private-engine integration checks use a disposable database and a loopback engine. From the repository root, the existing runners are `python product/backend/scripts/verify-financial-facts.py` and `python product/backend/scripts/verify-engine-decisions.py`. The direct Java-to-Python smoke has its own service setup. [Isolated PostgreSQL tests](../product/docs/FINANCIAL_FACTS.md#tests-and-safe-isolated-postgresql-command) · [Java-to-Python smoke](../product/docs/ENGINE_CLIENT.md#build-and-synthetic-smoke)
 
-For a browser smoke check, sign in with synthetic data, save a dated balance and reserve, review record settlement facts, and confirm essential expenses through the 90-day horizon. Preview the saved facts and evaluate a purchase separately. Open the result from history and verify the saved snapshot uses the original dates. A later advisory date should appear without payment instructions. [Forecast verification](../product/docs/ENGINE_DECISIONS.md#verification)
+### Run the Docker browser regression
+
+Start the [local Compose demo](#run-the-local-docker-demo) and run this from `product/frontend/`. The test uses Microsoft Edge by default. It registers separate synthetic accounts and adds 25 records and 21 saved forecasts to test real Docker-backed pagination, ownership, forms, and mobile layout.
+
+```powershell
+npm ci
+$env:BOW_WORKSPACE_URL = 'http://127.0.0.1:8080'
+node --test tests/workspace.browser.mjs
+```
+
+To save screenshots locally, set `BOW_WORKSPACE_SCREENSHOTS` to an absolute path under the repository's ignored `.local/` directory. Set `BOW_HEADED=true` for a visible window and `BOW_WORKSPACE_REQUIRE_LIVE=true` when Qwen is running and you want the suite to require a verified live choice. For a manual walkthrough, follow the [demo scenarios](DEMO.md).
 
 Use fresh benchmark output directories and retain fixture bytes when changing test references. Keep credentials and generated artifacts in local ignored paths. [Benchmark commands and archive](BENCHMARKS.md)
+
+## Where to change the code
+
+| Change | Entry points | Verify |
+| --- | --- | --- |
+| Dashboard, forms, or record cards | [Workspace](../product/frontend/src/features/finance/Workspace.tsx), [forms](../product/frontend/src/features/finance/FinancialFactsPanel.tsx), [records page](../product/frontend/src/features/finance/FinancialRecordsPage.tsx), [workspace styles](../product/frontend/src/features/finance/workspace.css) | Frontend tests and the Docker browser regression |
+| Record or history endpoints | [Financial facts controller](../product/backend/src/main/java/com/buyorwait/finance/FinancialFactsController.java), [forecast controller](../product/backend/src/main/java/com/buyorwait/engine/EngineDecisionController.java) and their services | PostgreSQL and HTTP integration tests, including owner isolation and stable page ordering |
+| Data sent to and accepted from the engine | [Java snapshot assembler](../product/backend/src/main/java/com/buyorwait/engine/FinancialSnapshotAssembler.java), [Java response validator](../product/backend/src/main/java/com/buyorwait/engine/EngineResponseValidator.java), [Python structured adapter](../code/structured_adapter.py) | Service tests and the Java-to-Python smoke test |
+| Financial calculation or CSV behavior | [Python module guide](../code/README.md), [CSV entry point](../code/main.py) | Offline tests and benchmark comparisons against the versioned reference |
+| Model selection or prompt | [Purchase planner](../code/purchase_planner.py) and [provider client](../code/llm_provider.py) | Planner tests, then an optional live timing check using synthetic data |
+
+## Troubleshooting
+
+- **Port 8080 is occupied.** Check the existing Compose stack. To run a separate instance, use a different project name and set `PORT` in its own env file.
+- **API health is unavailable.** Check `docker compose --env-file .local/demo.env -p buyorwait-demo -f product/compose.yaml ps` and inspect the service logs for the unhealthy container.
+- **Review is incomplete.** Match the purchase date to the saved balance date, reconfirm the affected records' balance inclusion, and confirm expenses through the 90-day horizon.
+- **Live planner falls back.** Check the configured llama.cpp origin and model alias, then try the earliest preference on the demo ledger. Fallback also occurs when the model picks an eligible option that misses the selected goal.
