@@ -51,12 +51,12 @@ The planner comparison defaults to the offline policy. Optional comparisons use 
 
 ## Recover historical evidence
 
-The local Git tag `vamsi-build-pre-cleanup` points to `0aa011aa6e0bb31d1bd025c1b8fad35bc09ba8d6`. Browse an original report or list the tagged tree without switching branches:
+The pre-cleanup checkpoint is commit `0aa011aa6e0bb31d1bd025c1b8fad35bc09ba8d6` on `vamsi-build`. A normal clone of the branch can browse the original reports without switching branches.
 
 ```sh
-git show vamsi-build-pre-cleanup:code/evaluation/phase4d/REPORT.md
-git show vamsi-build-pre-cleanup:code/evaluation/tools/PLANNER_MODEL_COMPARISON.md
-git ls-tree -r --name-only vamsi-build-pre-cleanup
+git show 0aa011a:code/evaluation/phase4d/REPORT.md
+git show 0aa011a:code/evaluation/tools/PLANNER_MODEL_COMPARISON.md
+git ls-tree -r --name-only 0aa011a
 ```
 
-For broad recovery, `git worktree add --detach ../buyorwait-archive vamsi-build-pre-cleanup` opens the complete checkpoint in a separate directory. Use the archived source hashes and the commit recorded for each frozen run when verifying historical provenance.
+For the complete checkpoint, `git worktree add --detach ../buyorwait-archive 0aa011a` opens it in a separate directory. Use the archived source hashes and the commit recorded for each frozen run to verify provenance.
