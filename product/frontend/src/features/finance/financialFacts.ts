@@ -12,7 +12,7 @@ export type RecordItem = {
   id: number; kind: 'INCOME' | 'EXPENSE' | 'BILL'; label: string; amount: string
   dueDate: string; status: 'UPCOMING' | 'SETTLED'; settlementDate: string | null
   currency: string | null; cashState: string | null; confirmation: string | null
-  incomeKind: string | null; includedInOpeningBalance: boolean | null; balanceInclusionCurrent: boolean
+  incomeKind: string | null; flexible?: boolean; protectedExpense?: boolean; includedInOpeningBalance: boolean | null; balanceInclusionCurrent: boolean
 }
 export type Issue = { path: string; reason: string }
 export type Preview = { outcome: 'ready' | 'inputs_incomplete' | 'unsupported_capability'; snapshot: unknown | null; missingInputs: Issue[] }
@@ -20,7 +20,19 @@ export type Api = <T>(path: string, init?: RequestInit, acceptedStatuses?: numbe
 export class FactsError extends Error {
   constructor(public fields: Issue[]) { super('Please review the financial fields below.') }
 }
-export function profilePayload(form: { homeCurrency: string; currentBalance: string; minimumReserve: string; balanceAsOfDate: string; balanceBasis: string }, acknowledged: boolean) {
+export type ProfileDraft = { homeCurrency: string; currentBalance: string; minimumReserve: string; balanceAsOfDate: string; balanceBasis: string }
+export type PurchaseDraft = { itemName: string; amount: string; requestDate: string; desiredCompletionDate: string; sameDayCashFlowOrdering: string; planningGoal?: string }
+
+export function profileDraft(profile: Profile | null): ProfileDraft {
+  return {
+    homeCurrency: profile?.homeCurrency ?? '',
+    currentBalance: profile?.financialProfileConfirmed ? profile.currentBalance : '',
+    minimumReserve: profile?.financialProfileConfirmed ? profile.minimumReserve : '',
+    balanceAsOfDate: profile?.balanceAsOfDate ?? '',
+    balanceBasis: profile?.balanceBasis ?? '',
+  }
+}
+export function profilePayload(form: ProfileDraft, acknowledged: boolean) {
   if (!acknowledged || form.balanceBasis !== BASIS) throw new Error('Confirm the settled-cash balance basis before saving.')
   return { ...form, currentBalance: decimal(form.currentBalance), minimumReserve: decimal(form.minimumReserve) }
 }
@@ -41,10 +53,14 @@ export function displayMoney(value: string, currency: string): string {
   const [whole, fraction = ''] = value.split('.')
   return `${currency} ${BigInt(whole).toLocaleString()}.${fraction.padEnd(2, '0')}`
 }
-export function horizonDate(date: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return ''
+function supportedDate(date: string): boolean {
+  if (!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(date)) return false
   const parsed = new Date(`${date}T00:00:00Z`)
-  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return ''
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date
+}
+export function horizonDate(date: string): string {
+  if (!supportedDate(date)) return ''
+  const parsed = new Date(`${date}T00:00:00Z`)
   parsed.setUTCDate(parsed.getUTCDate() + 90)
   const result = parsed.toISOString().slice(0, 10)
   return /^\d{4}-/.test(result) ? result : ''
@@ -81,7 +97,7 @@ export type RecordDraft = {
 export function recordDraft(record?: RecordItem): RecordDraft {
   return {
     kind: record?.kind ?? 'BILL', label: record?.label ?? '', amount: record?.amount ?? '', dueDate: record?.dueDate ?? '',
-    status: record?.status ?? 'UPCOMING', flexible: false, protectedExpense: false,
+    status: record?.status ?? 'UPCOMING', flexible: record?.flexible ?? false, protectedExpense: record?.protectedExpense ?? false,
     settlementDate: record?.settlementDate ?? '', currency: record?.currency ?? '', cashState: record?.cashState ?? '',
     confirmation: record?.confirmation ?? '', incomeKind: record?.incomeKind ?? '',
     inclusion: record?.balanceInclusionCurrent && record.includedInOpeningBalance != null ? String(record.includedInOpeningBalance) : '',
@@ -98,11 +114,73 @@ export function recordPayload(draft: RecordDraft) {
     confirmation: draft.confirmation, incomeKind: draft.kind === 'INCOME' ? draft.incomeKind || null : null,
     includedInOpeningBalance: draft.inclusion === 'true' }
 }
-export function snapshotPayload(form: { itemName: string; amount: string; requestDate: string; desiredCompletionDate: string; sameDayCashFlowOrdering: string; planningGoal?: string }) {
+export function snapshotPayload(form: PurchaseDraft) {
   const horizon = horizonDate(form.requestDate)
   if (!horizon || !form.desiredCompletionDate || form.desiredCompletionDate < form.requestDate || form.desiredCompletionDate > horizon)
     throw new Error('Choose a completion deadline from the request date through 90 days afterward.')
   return { ...form, amount: decimal(form.amount, true), sameDayCashFlowOrdering: form.sameDayCashFlowOrdering || null }
+}
+
+function missingFields(fields: [string, string][]): string[] {
+  const missing = fields.filter(([, value]) => !value.trim()).map(([label]) => label)
+  return missing.length ? [`Complete these fields: ${missing.join(', ')}.`] : []
+}
+function checkAmount(messages: string[], label: string, value: string, positive = false) {
+  if (!value) return
+  try { decimal(value, positive) }
+  catch { messages.push(`Enter ${positive ? 'a positive amount' : 'zero or a positive amount'} for ${label.toLowerCase()}, with up to 17 whole digits and 2 decimal places.`) }
+}
+export function profileFormIssues(form: ProfileDraft, acknowledged: boolean): string[] {
+  const issues = missingFields([['currency', form.homeCurrency], ['current balance', form.currentBalance],
+    ['protected reserve', form.minimumReserve], ['last balance update', form.balanceAsOfDate], ['balance basis', form.balanceBasis]])
+  checkAmount(issues, 'Current balance', form.currentBalance)
+  checkAmount(issues, 'Protected reserve', form.minimumReserve)
+  if (form.balanceAsOfDate && !horizonDate(form.balanceAsOfDate))
+    issues.push('Choose a valid balance observation date with 90 days left in the supported date range.')
+  if (form.balanceBasis === BASIS && !acknowledged)
+    issues.push('Check “I reviewed this balance and its basis” to save account settings.')
+  return issues
+}
+
+export function recordFormIssues(form: RecordDraft, profile: Pick<Profile, 'homeCurrency' | 'balanceAsOfDate'>, baseSaved: boolean): string[] {
+  const fields: [string, string][] = [['settlement date', form.settlementDate], ['record currency', form.currency],
+    ['cash state', form.cashState], ['confirmation', form.confirmation], ['opening-balance inclusion', form.inclusion]]
+  if (!baseSaved) fields.unshift(['description', form.label], ['amount', form.amount], ['due date', form.dueDate])
+  if (form.kind === 'INCOME' && form.cashState === 'scheduled' && form.confirmation === 'confirmed')
+    fields.push(['income type', form.incomeKind])
+  const issues = missingFields(fields)
+  if (!baseSaved) {
+    checkAmount(issues, 'Amount', form.amount, true)
+    if (form.dueDate && !supportedDate(form.dueDate)) issues.push('Enter a valid due date.')
+  }
+  if (form.settlementDate && !supportedDate(form.settlementDate)) issues.push('Enter a valid settlement date.')
+  if (form.currency && form.currency !== profile.homeCurrency)
+    issues.push(`Use the account currency (${profile.homeCurrency}). Reconcile any foreign amount before entering it.`)
+  if (form.cashState && form.inclusion && (form.cashState === 'settled') !== (form.inclusion === 'true'))
+    issues.push('Choose Yes for settled cash already included in the observed balance. Choose No for other cash states.')
+  if (form.cashState === 'settled' && form.settlementDate && profile.balanceAsOfDate && form.settlementDate > profile.balanceAsOfDate)
+    issues.push('Use a settlement date on or before the saved balance observation for settled cash.')
+  return issues
+}
+
+export function purchaseFormIssues(form: PurchaseDraft): string[] {
+  const issues = missingFields([['item', form.itemName], ['amount', form.amount],
+    ['request date', form.requestDate], ['completion deadline', form.desiredCompletionDate]])
+  checkAmount(issues, 'Amount', form.amount, true)
+  const horizon = horizonDate(form.requestDate)
+  if (form.requestDate && !horizon) issues.push('Choose a request date with a full 90-day forecast window.')
+  if (form.desiredCompletionDate && (!supportedDate(form.desiredCompletionDate)
+    || (horizon && (form.desiredCompletionDate < form.requestDate || form.desiredCompletionDate > horizon))))
+    issues.push('Choose a completion deadline from the request date through 90 days afterward.')
+  return issues
+}
+
+export function coverageFormIssues(through: string, confirmed: boolean, allowance: string): string[] {
+  const issues = missingFields([['expenses complete through', through]])
+  if (through && !supportedDate(through)) issues.push('Enter a valid date through which you can account for expenses.')
+  if (confirmed && !allowance) issues.push('Enter a weekly allowance, or explicitly enter 0 if all essentials are listed.')
+  checkAmount(issues, 'Weekly allowance', allowance)
+  return issues
 }
 const reasons: Record<string, string> = {
   required: 'Enter this fact; it is currently unknown.', invalid_value: 'Use a supported value, date or decimal amount (up to 2 decimal places).',

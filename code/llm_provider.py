@@ -2,7 +2,7 @@
 llm_provider.py
 ----------------
 
-Standard-library clients for Anthropic and a loopback llama.cpp server.
+Standard-library clients for Anthropic and a local llama.cpp server.
 The CSV engine uses Anthropic for uncached evidence and the submitted dataset
 has pre-cached evidence. The website's optional live planner can use either
 client with verified payment date options. Anthropic credentials come from
@@ -95,9 +95,12 @@ def call_text(
 
 def call_llama_cpp(system_prompt, user_text, *, model, origin, timeout, max_tokens):
     address = urlsplit(origin)
-    if (address.scheme != "http" or address.hostname not in {"127.0.0.1", "::1"}
-            or address.username is not None or address.path not in {"", "/"} or address.query or address.fragment):
-        raise ValueError("Set PLANNER_LOCAL_URL to a loopback HTTP origin.")
+    if (address.scheme != "http" or address.hostname not in {"127.0.0.1", "::1", "host.docker.internal"}
+            or address.username is not None or address.path not in {"", "/"} or "?" in origin or "#" in origin):
+        raise ValueError(
+            "PLANNER_LOCAL_URL must be an HTTP origin on 127.0.0.1, [::1], or "
+            "host.docker.internal without credentials, an extra path, a query, or a fragment."
+        )
     payload = json.dumps({
         "model": model, "temperature": 0, "max_tokens": max_tokens, "cache_prompt": False,
         "messages": [

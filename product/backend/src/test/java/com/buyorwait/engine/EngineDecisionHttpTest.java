@@ -99,6 +99,46 @@ class EngineDecisionHttpTest {
         if (income) facts.put("incomeKind", "salary");
         browser.send("PUT", FACTS+"/records/"+row.get("id").asLong(), facts, 200);
     }
+    Map<String, Object> entry(int number, String currency) {
+        return Map.of("record", Map.of("kind", "BILL", "label", "Page test bill " + number,
+                        "amount", "10.00", "dueDate", "2026-10-25", "status", "UPCOMING",
+                        "flexible", false, "protectedExpense", true),
+                "facts", Map.of("settlementDate", "2026-10-25", "currency", currency, "cashState", "scheduled",
+                        "confirmation", "confirmed", "includedInOpeningBalance", false));
+    }
+
+    @Test void recordPagesSearchTheWholeOwnerCollectionAndEditAtomically() throws Exception {
+        Browser owner = account(), outsider = account();
+        profile(owner, "50000.00");
+        profile(outsider, "50000.00");
+        long last = 0;
+        for (int n = 1; n <= 25; n++) {
+            var row = owner.send("POST", FACTS + "/records", entry(n, "INR"), 201);
+            assertThat(row.get("protectedExpense").asBoolean()).isTrue();
+            last = row.get("id").asLong();
+        }
+        var first = owner.send("GET", FACTS + "/records/page", null, 200);
+        assertThat(first.get("items").size()).isEqualTo(12);
+        assertThat(first.get("totalElements").asLong()).isEqualTo(25);
+        assertThat(first.get("totalPages").asInt()).isEqualTo(3);
+        assertThat(first.get("hasNext").asBoolean()).isTrue();
+        var finalPage = owner.send("GET", FACTS + "/records/page?page=2", null, 200);
+        assertThat(finalPage.get("items").size()).isEqualTo(1);
+        assertThat(finalPage.at("/items/0/id").asLong()).isEqualTo(last);
+        assertThat(finalPage.get("hasPrevious").asBoolean()).isTrue();
+        var search = owner.send("GET", FACTS + "/records/page?q=25&kind=BILL&status=UPCOMING", null, 200);
+        assertThat(search.at("/items/0/id").asLong()).isEqualTo(last);
+        assertThat(owner.send("GET", FACTS + "/records/summary", null, 200).at("/upcoming/0/amount").asText()).isEqualTo("250.00");
+        assertThat(outsider.send("GET", FACTS + "/records/page", null, 200).get("totalElements").asLong()).isZero();
+        outsider.send("GET", FACTS + "/records/" + last, null, 404);
+        outsider.send("PUT", FACTS + "/records/" + last + "/entry", entry(99, "INR"), 404);
+        owner.send("PUT", FACTS + "/records/" + last + "/entry", entry(99, "USD"), 400);
+        assertThat(owner.send("GET", FACTS + "/records/" + last, null, 200).get("label").asText()).isEqualTo("Page test bill 25");
+        assertThat(owner.send("PUT", FACTS + "/records/" + last + "/entry", entry(99, "INR"), 200).get("label").asText()).isEqualTo("Page test bill 99");
+        owner.send("GET", FACTS + "/records/page?size=20", null, 400);
+        owner.send("GET", FACTS + "/records/page?sort=unrecognized", null, 400);
+    }
+
     @Test void realHttpSessionCsrfEngineAndPersistenceAreIsolatedAndHistorical() throws Exception {
         Browser a = account(), b = account();
         var incomplete = a.send("POST", DECISIONS, purchase("15000.00"), 422);
@@ -122,6 +162,11 @@ class EngineDecisionHttpTest {
         assertThat(a.send("GET", FACTS+"/profile", null, 200).get("currentBalance").asText()).isEqualTo("50000.00");
         assertThat(a.send("GET", DECISIONS, null, 200).size()).isEqualTo(3);
         assertThat(b.send("GET", DECISIONS, null, 200).size()).isZero();
+        var paged = a.send("GET", DECISIONS + "/page?q=synthetic&status=affordable_later", null, 200);
+        assertThat(paged.get("totalElements").asLong()).isEqualTo(1);
+        assertThat(paged.at("/items/0/result/decision/affordability_status").asText()).isEqualTo("affordable_later");
+        assertThat(b.send("GET", DECISIONS + "/page", null, 200).get("totalElements").asLong()).isZero();
+        a.send("GET", DECISIONS + "/page?size=20", null, 400);
         b.send("GET", DECISIONS+"/"+firstId, null, 404);
         a.send("POST", "/api/decisions/check", Map.of("itemName", "Synthetic legacy check", "amount", "1.00"), 410);
         assertThat(a.send("GET", "/api/decisions", null, 200).size()).isZero();

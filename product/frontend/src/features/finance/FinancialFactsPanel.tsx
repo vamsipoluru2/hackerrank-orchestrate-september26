@@ -1,198 +1,265 @@
 import { useRef, useState } from 'react'
-import { ENGINE_DECISIONS, ForecastFailure, ForecastHistory, ForecastResult } from './ForecastDecisions'
+import { ENGINE_DECISIONS, ForecastFailure } from './ForecastDecisions'
 import type { Evaluation, ForecastDetail } from './ForecastDecisions'
-import { BASIS, FACTS, FactsError, coveragePayload, coverageState, currencies, decimal, displayMoney, hasEssentialCoverage, horizonDate, issueText, profilePayload, readinessText, recordDraft, recordPayload, snapshotPayload } from './financialFacts'
-import type { Api, Issue, Preview, Profile, RecordDraft, RecordItem } from './financialFacts'
+import { FieldFeedback, FormError, IssueList, Modal } from './WorkspaceControls'
+import { BASIS, FACTS, coverageFormIssues, coveragePayload, currencies, decimal, hasEssentialCoverage, horizonDate,
+  profileDraft, profileFormIssues, profilePayload, purchaseFormIssues, readinessText, recordDraft, recordFormIssues,
+  recordPayload, snapshotPayload } from './financialFacts'
+import type { Api, Issue, Preview, Profile, ProfileDraft, RecordDraft, RecordItem } from './financialFacts'
 
-function Issues({ issues }: { issues: Issue[] }) {
-  return issues.length > 0 && <ul className="fact-issues" role="alert">{issues.map((issue, index) => <li key={index}>{issueText(issue)}</li>)}</ul>
+type FormProps = { profile: Profile | null; api: Api; onClose: () => void }
+type ProfileSave = (profile: Profile, message: string) => void
+
+function useSave() {
+  const lock = useRef(false)
+  const [pending, setPending] = useState('')
+  const [error, setError] = useState<unknown>()
+  async function run(name: string, action: () => Promise<void>) {
+    if (lock.current) return
+    lock.current = true; setPending(name); setError(undefined)
+    try { await action() } catch (cause) { setError(cause) }
+    finally { lock.current = false; setPending('') }
+  }
+  return { pending, error, clearError: () => setError(undefined), run }
 }
-export function SnapshotReadiness({ preview }: { preview: Preview }) {
-  return <div className="readiness" role="status"><h3>{readinessText(preview)}</h3><p>Readiness is not an affordability decision. This preview describes saved facts at the time of this request. Record numbers below match the financial records list.</p><Issues issues={preview.missingInputs} /></div>
-}
+
 function Currency({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  return <select required value={value} onChange={e => onChange(e.target.value)}><option value="">Unknown — choose currency</option>{currencies.map(c => <option key={c}>{c}</option>)}</select>
-}
-export function RecordEditor({ record, api, changed, dirty, cancel }: { record?: RecordItem; api: Api; changed: () => Promise<void>; dirty: () => void; cancel: () => void }) {
-  const [form, setForm] = useState(() => recordDraft(record))
-  const [createdId, setCreatedId] = useState<number | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [issues, setIssues] = useState<Issue[]>([])
-  const baseSaved = record != null || createdId != null
-  function update<K extends keyof RecordDraft>(key: K, value: RecordDraft[K]) {
-    dirty(); setIssues([]); setError(''); setForm(previous => ({ ...previous, [key]: value }))
-  }
-  async function save(event: React.FormEvent) {
-    event.preventDefault(); setBusy(true); setError(''); setIssues([])
-    try {
-      const payload = recordPayload(form)
-      let id = record?.id ?? createdId
-      if (id == null) {
-        const created = await api<{ id: number }>('/api/records', { method: 'POST', body: JSON.stringify({
-          kind: form.kind, label: form.label, amount: decimal(form.amount, true), dueDate: form.dueDate,
-          status: form.status, flexible: form.flexible, protectedExpense: form.protectedExpense,
-        }) })
-        id = created.id; setCreatedId(id)
-      }
-      await api(`${FACTS}/records/${id}`, { method: 'PUT', body: JSON.stringify(payload) })
-      await changed(); cancel()
-    } catch (cause) {
-      if (cause instanceof FactsError) setIssues(cause.fields)
-      setError(cause instanceof Error ? cause.message : 'Could not save record details.')
-    } finally { setBusy(false) }
-  }
-  return <form className="form-stack fact-editor" onSubmit={save}>
-    <fieldset disabled={busy}><legend>{record ? `Review ${record.label}` : 'Add a financial record'}</legend>
-      {!record && <div className="facts-grid"><label>Type<select disabled={baseSaved} value={form.kind} onChange={e => update('kind', e.target.value)}>{['BILL', 'EXPENSE', 'INCOME'].map(k => <option key={k}>{k}</option>)}</select></label>
-        <label>Description<input disabled={baseSaved} required maxLength={160} value={form.label} onChange={e => update('label', e.target.value)} /></label>
-        <label>Amount<input disabled={baseSaved} required inputMode="decimal" title="Use up to 17 whole digits and 2 decimal places." pattern="[0-9]{1,17}(\.[0-9]{1,2})?" value={form.amount} onChange={e => update('amount', e.target.value)} /></label>
-        <label>Due date<input disabled={baseSaved} required type="date" value={form.dueDate} onChange={e => update('dueDate', e.target.value)} /></label>
-        <label>Existing ledger status<select disabled={baseSaved} value={form.status} onChange={e => update('status', e.target.value)}><option value="UPCOMING">Upcoming</option><option value="SETTLED">Settled</option></select></label>
-        <label className="check-label"><input disabled={baseSaved} type="checkbox" checked={form.flexible} onChange={e => update('flexible', e.target.checked)} />Flexible</label>
-        <label className="check-label"><input disabled={baseSaved} type="checkbox" checked={form.protectedExpense} onChange={e => update('protectedExpense', e.target.checked)} />Protected expense</label></div>}
-      {createdId != null && <p role="status">Record #{createdId} has been created. Retry saving its financial details here; this will not create another record. If you close this editor, find it in the list to complete its details.</p>}
-      {record && <p>{displayMoney(record.amount, record.currency ?? 'Currency unknown')} · Due {record.dueDate} · Ledger status {record.status}. Base record values are preserved.</p>}
-      <p className="panel-intro">Settlement means when cash moves, which can differ from the due date. Cash state is separate from the existing ledger status. Unknown saved facts need your review.</p>
-      <div className="facts-grid">
-        <label>Settlement date<input required type="date" value={form.settlementDate} onChange={e => update('settlementDate', e.target.value)} /></label>
-        <label>Record currency<Currency value={form.currency} onChange={value => update('currency', value)} /></label>
-        <label>Cash state<select required value={form.cashState} onChange={e => update('cashState', e.target.value)}><option value="">Unknown — choose state</option>{['settled', 'pending', 'scheduled', 'cancelled', 'failed', 'unrealized'].map(s => <option key={s}>{s}</option>)}</select></label>
-        <label>Confirmation<select required value={form.confirmation} onChange={e => update('confirmation', e.target.value)}><option value="">Not recorded — choose</option><option value="confirmed">Confirmed</option><option value="unconfirmed">Unconfirmed</option><option value="unknown">Unknown</option></select></label>
-        {form.kind === 'INCOME' && <label>Income type<select value={form.incomeKind} onChange={e => update('incomeKind', e.target.value)}><option value="">Unknown / not supplied</option>{['salary', 'bonus', 'commission', 'refund', 'investment_gain', 'other'].map(k => <option key={k}>{k}</option>)}</select><small>Only confirmed salary counts as future income in V1. Other future credits are excluded until settled.</small></label>}
-        <label>Included in the latest observed balance?<select required value={form.inclusion} onChange={e => update('inclusion', e.target.value)}><option value="">Unknown / stale — review</option><option value="true">Yes — already included (settled cash only)</option><option value="false">No — not included (unsettled or non-cash)</option></select><small>Review again whenever you save a new balance observation.</small></label>
-      </div>
-      {error && <p role="alert" className="form-error">{error}</p>}<Issues issues={issues} />
-      <div className="fact-actions"><button className="button primary" type="submit">{busy ? 'Saving…' : 'Save financial record details'}</button><button className="button secondary" type="button" onClick={cancel}>Close editor</button></div>
-    </fieldset>
-  </form>
+  return <select required value={value} onChange={event => onChange(event.target.value)}>
+    <option value="">Choose currency</option>{currencies.map(currency => <option key={currency}>{currency}</option>)}
+  </select>
 }
 
-export default function FinancialFacts({ profile, records, api, refresh }: { profile: Profile | null; records: RecordItem[]; api: Api; refresh: () => Promise<void> }) {
-  const [profileForm, setProfileForm] = useState(() => ({ homeCurrency: profile?.homeCurrency ?? '', currentBalance: profile?.financialProfileConfirmed ? profile.currentBalance : '', minimumReserve: profile?.financialProfileConfirmed ? profile.minimumReserve : '', balanceAsOfDate: profile?.balanceAsOfDate ?? '', balanceBasis: profile?.balanceBasis ?? '' }))
-  const [basisAcknowledged, setBasisAcknowledged] = useState(false)
-  const [coverageAcknowledged, setCoverageAcknowledged] = useState(false)
-  const [coverageThrough, setCoverageThrough] = useState(profile?.expectedDebitsCompleteThrough ?? '')
-  const [weeklyAllowance, setWeeklyAllowance] = useState(profile?.weeklyEssentialAllowance ?? '')
-  const [coverageDirty, setCoverageDirty] = useState(false)
-  const [editor, setEditor] = useState<number | 'new' | null>(null)
-  const [revision, setRevision] = useState(0)
-  const [previewForm, setPreviewForm] = useState({ itemName: '', amount: '', requestDate: profile?.balanceAsOfDate ?? '', desiredCompletionDate: '', sameDayCashFlowOrdering: '', planningGoal: 'earliest' })
+function SubmitActions({ name, busy, messages, id, cancel }: {
+  name: string; busy: boolean; messages: string[]; id: string; cancel: () => void
+}) {
+  return <><FieldFeedback id={id} messages={messages} />
+    <div className="dialog-actions">
+      <button type="button" className="button secondary" disabled={busy} onClick={cancel}>Cancel</button>
+      <button className="button primary" type="submit" disabled={busy || messages.length > 0}
+        aria-describedby={messages.length ? id : undefined}>{busy ? 'Saving…' : name}</button>
+    </div></>
+}
+
+export function SnapshotReadiness({ preview }: { preview: Preview }) {
+  return <div className="readiness" role="status"><h3>{readinessText(preview)}</h3>
+    <p>The review checks completeness. Check affordability for the purchase forecast.</p>
+    <IssueList issues={preview.missingInputs} />
+  </div>
+}
+
+export function BalanceDialog({ profile, api, onClose, onSave }: FormProps & { onSave: ProfileSave }) {
+  const [initial] = useState(() => profileDraft(profile))
+  const [form, setForm] = useState(initial)
+  const [acknowledged, setAcknowledged] = useState(false)
+  const task = useSave()
+  const busy = !!task.pending
+  const dirty = acknowledged || (Object.keys(initial) as (keyof ProfileDraft)[]).some(key => initial[key] !== form[key])
+  const messages = profileFormIssues(form, acknowledged)
+  function change(field: keyof ProfileDraft, value: string) {
+    setForm(current => ({ ...current, [field]: value }))
+    setAcknowledged(false)
+    task.clearError()
+  }
+  return <Modal title="Balance & reserve" onClose={onClose} dirty={dirty} busy={busy}>{cancel =>
+    <form className="form-stack" onSubmit={event => {
+      event.preventDefault()
+      if (messages.length) return
+      void task.run('balance', async () => {
+        const saved = await api<Profile>(FACTS + '/profile', { method: 'PUT', body: JSON.stringify(profilePayload(form, acknowledged)) })
+        onSave(saved, 'Balance saved. Review your records and confirm upcoming expenses again.')
+      })
+    }}>
+      <fieldset className="dialog-fields" disabled={busy}>
+        <p className="panel-intro">Your protected reserve is the money you want to keep untouched.</p>
+        <div className="facts-grid">
+          <label>Currency<Currency value={form.homeCurrency} onChange={value => change('homeCurrency', value)} /></label>
+          <label>Current balance<input data-initial-focus required inputMode="decimal" value={form.currentBalance} onChange={e => change('currentBalance', e.target.value)} /></label>
+          <label>Protected reserve<input required inputMode="decimal" value={form.minimumReserve} onChange={e => change('minimumReserve', e.target.value)} /></label>
+          <label>Last balance update<input required type="date" value={form.balanceAsOfDate} onChange={e => change('balanceAsOfDate', e.target.value)} /></label>
+        </div>
+        <label>What does this balance represent?<select required value={form.balanceBasis} onChange={e => change('balanceBasis', e.target.value)}>
+          <option value="">Choose a balance basis</option><option value={BASIS}>Settled cash before pending debits</option></select></label>
+        <small>Use cash after settled transactions, before subtracting pending or scheduled debits.</small>
+        <label className="check-label"><input type="checkbox" checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} />I reviewed this balance and its basis.</label>
+        <p className="form-feedback">Saving creates a new balance observation. Review which records it includes and confirm upcoming expenses again.</p>
+      </fieldset>
+      <FormError error={task.error} />
+      <SubmitActions name="Save account settings" messages={messages} id="balance-help" busy={busy} cancel={cancel} />
+    </form>
+  }</Modal>
+}
+
+export function coverageLabel(profile: Profile | null) {
+  if (hasEssentialCoverage(profile, profile?.balanceAsOfDate ?? '')) return 'Confirmed'
+  return profile?.expectedDebitsCompleteThrough || profile?.expenseCoverageConfirmed ? 'Needs review' : 'Not confirmed'
+}
+
+export function CoverageDialog({ profile, api, onClose, onSave }: FormProps & { onSave: ProfileSave }) {
+  const [through, setThrough] = useState(profile?.expectedDebitsCompleteThrough ?? '')
+  const [allowance, setAllowance] = useState(profile?.weeklyEssentialAllowance ?? '')
+  const [confirmed, setConfirmed] = useState(false)
+  const task = useSave()
+  const busy = !!task.pending
+  const horizon = horizonDate(profile?.balanceAsOfDate ?? '')
+  const messages = coverageFormIssues(through, confirmed, allowance)
+  if (!confirmed) messages.push('Check the expense declaration to confirm coverage.')
+  const dirty = confirmed || through !== (profile?.expectedDebitsCompleteThrough ?? '') || allowance !== (profile?.weeklyEssentialAllowance ?? '')
+  function save(confirm: boolean) {
+    const date = confirm ? through : profile?.expectedDebitsCompleteThrough
+    if (!date || (confirm && messages.length)) return
+    void task.run('coverage', async () => {
+      const payload = coveragePayload(date, confirm, confirm ? allowance : profile?.weeklyEssentialAllowance ?? '')
+      const saved = await api<Profile>(FACTS + '/coverage', { method: 'PUT', body: JSON.stringify(payload) })
+      onSave(saved, confirm ? 'Upcoming expenses saved.' : 'Expense confirmation withdrawn.')
+    })
+  }
+  return <Modal title="Upcoming expenses" dirty={dirty} busy={busy} onClose={onClose}>{cancel =>
+    <form className="form-stack" onSubmit={event => { event.preventDefault(); save(true) }}>
+      <fieldset className="dialog-fields" disabled={busy}>
+        <p className="panel-intro">Include rent, groceries, transport, utilities, medical costs and other essentials.</p>
+        <p role="status">Coverage status: <strong>{coverageLabel(profile)}</strong></p>
+        {horizon && <p>Purchase checks need coverage through <strong>{horizon}</strong>.</p>}
+        <label>Expenses complete through<input data-initial-focus required type="date" value={through}
+          onChange={e => { setThrough(e.target.value); setConfirmed(false) }} /></label>
+        <label>Weekly allowance for unlisted essentials<input required={confirmed} inputMode="decimal" value={allowance}
+          onChange={e => { setAllowance(e.target.value); setConfirmed(false) }} /><small>Enter 0 when every essential expense is already listed.</small></label>
+        <label className="check-label"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
+          My records and weekly allowance cover all essential expenses through this date.</label>
+      </fieldset>
+      {through && horizon && through < horizon && <p className="form-feedback">This covers part of the planning period. Extend it through {horizon} before checking affordability.</p>}
+      <FormError error={task.error} />
+      {profile?.expenseCoverageConfirmed && <button type="button" className="button secondary" disabled={busy} onClick={() => save(false)}>Withdraw confirmation</button>}
+      <SubmitActions name="Confirm expenses" messages={messages} id="coverage-help" busy={busy} cancel={cancel} />
+    </form>
+  }</Modal>
+}
+
+export function PurchaseDialog({ profile, api, onClose, onSave, onCorrect }: FormProps & {
+  onSave: (forecast: ForecastDetail) => void; onCorrect: (target: 'balance' | 'coverage') => void
+}) {
+  const requestDate = profile?.financialProfileConfirmed ? profile.balanceAsOfDate ?? '' : ''
+  const [draft, setDraft] = useState({ itemName: '', amount: '', desiredCompletionDate: '', planningGoal: 'earliest', sameDayCashFlowOrdering: '' })
+  const form = { ...draft, requestDate }
   const [preview, setPreview] = useState<Preview | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [issues, setIssues] = useState<Issue[]>([])
-  const [unsaved, setUnsaved] = useState(false)
-  const [profileDirty, setProfileDirty] = useState(false)
-  const [forecast, setForecast] = useState<ForecastDetail | null>(null)
-  const [forecastError, setForecastError] = useState('')
-  const evaluationPending = useRef(false)
-  const horizon = horizonDate(previewForm.requestDate)
-  const coverageReady = hasEssentialCoverage(profile, previewForm.requestDate) && !coverageDirty
-  function dirty() { setUnsaved(true); setPreview(null); setForecast(null); setCoverageAcknowledged(false); setNotice('') }
-  async function changed() {
-    dirty(); await refresh(); setUnsaved(false)
+  const task = useSave()
+  const busy = !!task.pending
+  const covered = hasEssentialCoverage(profile, requestDate)
+  const messages = purchaseFormIssues(form)
+  const ready = preview?.outcome === 'ready' && preview.snapshot != null && preview.missingInputs.length === 0
+  const dirty = !!(draft.itemName || draft.amount || draft.desiredCompletionDate || draft.planningGoal !== 'earliest' || draft.sameDayCashFlowOrdering)
+  function change(field: keyof typeof draft, value: string) {
+    setDraft(current => ({ ...current, [field]: value }))
+    setPreview(null); setIssues([]); task.clearError()
   }
-  async function run(action: () => Promise<void>) {
-    setBusy(true); setError(''); setNotice(''); setIssues([])
-    try { await action() } catch (cause) {
-      if (cause instanceof FactsError) setIssues(cause.fields)
-      setError(cause instanceof Error ? cause.message : 'Could not complete this request.')
-    } finally { setBusy(false) }
+  function submit(action: 'review' | 'check') {
+    if (messages.length || (action === 'check' && (!ready || !covered))) return
+    setIssues([])
+    void task.run(action, async () => {
+      const options = { method: 'POST', body: JSON.stringify(snapshotPayload(form)) }
+      if (action === 'review') setPreview(await api<Preview>(FACTS + '/snapshots', options, [422]))
+      else {
+        const result = await api<Evaluation>(ENGINE_DECISIONS, options, [422])
+        if (result.outcome === 'completed' && result.decision) onSave(result.decision)
+        else { setIssues(result.fields ?? []); setPreview(null) }
+      }
+    })
   }
-  function profileChange(key: keyof typeof profileForm, value: string) {
-    dirty(); setProfileDirty(true); setBasisAcknowledged(false); setProfileForm({ ...profileForm, [key]: value })
-  }
-  function purchaseChange(key: keyof typeof previewForm, value: string) {
-    setPreview(null); setForecast(null); setForecastError('')
-    setPreviewForm(previous => ({ ...previous, [key]: value }))
-  }
-  async function evaluate() {
-    if (evaluationPending.current || busy || unsaved || profileDirty || !coverageReady || editor != null) return
-    let payload
-    try { payload = snapshotPayload(previewForm) }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Review the purchase inputs.'); return }
-    evaluationPending.current = true
-    setBusy(true); setError(''); setIssues([]); setNotice(''); setForecast(null); setForecastError(''); setPreview(null)
-    try {
-      const result = await api<Evaluation>(ENGINE_DECISIONS, { method: 'POST', body: JSON.stringify(payload) }, [422])
-      if (result.outcome === 'completed' && result.decision) setForecast(result.decision)
-      else { setIssues(result.fields ?? []); setNotice('Financial inputs need attention. No forecast decision was saved.') }
-    } catch (cause) {
-      if (cause instanceof FactsError) { setIssues(cause.fields); setError(cause.message) }
-      else setForecastError(cause instanceof Error ? cause.message : 'Could not obtain a forecast.')
-    } finally { setBusy(false); evaluationPending.current = false }
-  }
-  return <section className="financial-facts" aria-label="Financial facts and snapshot readiness">
-    <div role="status" aria-live="polite">{notice}</div>
-    {error && <p className="form-error" role="alert">{error}</p>}<Issues issues={issues} />
-    <fieldset className="facts-workspace" disabled={busy}>
-      <div className="work-grid">
-        <article className="panel" id="financial-profile"><h2>Balance & reserve</h2>
-          <p className="panel-intro">{profile?.financialProfileConfirmed ? `Saved observation: ${profile.balanceAsOfDate}.` : 'Your balance facts are unknown until you explicitly save this setup. Legacy defaults are not confirmations.'}</p>
-          <form className="form-stack" onSubmit={event => { event.preventDefault(); void run(async () => {
-            await api(`${FACTS}/profile`, { method: 'PUT', body: JSON.stringify(profilePayload(profileForm, basisAcknowledged)) })
-            await changed(); setProfileDirty(false); setBasisAcknowledged(false); setRevision(r => r + 1)
-            setNotice('Balance saved. Review every record’s inclusion against this observation, then reconfirm expense coverage.')
-          }) }}>
-            <div className="facts-grid"><label>Currency<Currency value={profileForm.homeCurrency} onChange={value => profileChange('homeCurrency', value)} /></label>
-              <label>Current balance<input required inputMode="decimal" title="Use up to 17 whole digits and 2 decimal places." pattern="[0-9]{1,17}(\.[0-9]{1,2})?" value={profileForm.currentBalance} onChange={e => profileChange('currentBalance', e.target.value)} /></label>
-              <label>Minimum reserve<input required inputMode="decimal" title="Use up to 17 whole digits and 2 decimal places." pattern="[0-9]{1,17}(\.[0-9]{1,2})?" value={profileForm.minimumReserve} onChange={e => profileChange('minimumReserve', e.target.value)} /></label>
-              <label>Balance observation date<input required type="date" value={profileForm.balanceAsOfDate} onChange={e => profileChange('balanceAsOfDate', e.target.value)} /></label></div>
-            <label>What does this balance represent?<select required value={profileForm.balanceBasis} onChange={e => profileChange('balanceBasis', e.target.value)}><option value="">Unknown — choose balance basis</option><option value={BASIS}>Settled cash, before pending debits are reserved</option></select></label>
-            <small>Use cash after settled transactions, before subtracting pending or scheduled debits. A bank’s “available balance” may already subtract pending payments; reconcile it first. That alternative basis is not supported in V1.</small>
-            <label className="check-label"><input required type="checkbox" checked={basisAcknowledged} onChange={e => { setBasisAcknowledged(e.target.checked); setPreview(null) }} />I reviewed this balance and its basis.</label>
-            <small>Every save creates a new observation, even on the same date, and requires record inclusion and coverage to be reviewed again.</small>
-            <button className="button secondary" disabled={editor != null} type="submit">Save account settings</button>
-          </form>
-        </article>
-        <article className="panel" id="snapshot-preview"><h2>Purchase snapshot preview</h2>
-          <p className="panel-intro">Preview checks completeness only; it is not an affordability result. Evaluate sends saved facts to the forecast engine and saves its validated decision. Neither action makes a payment.</p>
-          <form className="form-stack" onSubmit={event => { event.preventDefault(); void run(async () => {
-            setPreview(null)
-            setPreview(await api<Preview>(`${FACTS}/snapshots`, { method: 'POST', body: JSON.stringify(snapshotPayload(previewForm)) }, [422]))
-          }) }}>
-            <label>Item<input required maxLength={160} disabled={busy} value={previewForm.itemName} onChange={e => purchaseChange('itemName', e.target.value)} /></label>
-            <label>Amount<input required inputMode="decimal" title="Use up to 17 whole digits and 2 decimal places." pattern="[0-9]{1,17}(\.[0-9]{1,2})?" disabled={busy} value={previewForm.amount} onChange={e => purchaseChange('amount', e.target.value)} /></label>
-            <div className="facts-grid"><label>Request date<input required type="date" disabled={busy} value={previewForm.requestDate} onChange={e => purchaseChange('requestDate', e.target.value)} /><small>Must match the saved balance observation.</small></label>
-              <label>Completion deadline<input required type="date" min={previewForm.requestDate} max={horizon || undefined} disabled={busy} value={previewForm.desiredCompletionDate} onChange={e => purchaseChange('desiredCompletionDate', e.target.value)} /></label></div>
-            <label>What matters most?<select disabled={busy} value={previewForm.planningGoal} onChange={e => purchaseChange('planningGoal', e.target.value)}><option value="earliest">Pay as soon as feasible</option><option value="flexibility">Keep cash available until the deadline</option><option value="defer">Prefer to defer this purchase</option></select></label>
-            <label>Same-day cash ordering<select disabled={busy} value={previewForm.sameDayCashFlowOrdering} onChange={e => purchaseChange('sameDayCashFlowOrdering', e.target.value)}><option value="">Conservative: debits before credits</option><option value="daily_netting_confirmed">I explicitly accept netting all cash flows within a day</option></select><small>Daily netting assumes same-day credits can cover same-day debits regardless of their actual timing.</small></label>
-            <button className="button primary" disabled={busy || unsaved || profileDirty || editor != null} type="submit">Preview saved financial facts</button>
-            <button className="button primary" disabled={busy || unsaved || profileDirty || !coverageReady || editor != null} type="button" onClick={event => { if (event.currentTarget.form?.reportValidity()) void evaluate() }}>{busy && evaluationPending.current ? 'Evaluating forecast…' : 'Evaluate and save forecast'}</button>
-            {!coverageReady && <small><a href="#expense-coverage">Confirm essential expense coverage</a> before evaluating a purchase.</small>}
-            {(unsaved || profileDirty || editor != null) && <small>Save or close your record editor and save any changed account settings before previewing.</small>}
-          </form>
-          {preview && <SnapshotReadiness preview={preview} />}
-          {forecastError && <ForecastFailure message={forecastError} />}
-          {forecast && coverageReady && <ForecastResult summary={forecast.summary} />}
-        </article>
+  return <Modal title="Can I buy this?" dirty={dirty} busy={busy} onClose={onClose}>{cancel =>
+    <form className="form-stack" onSubmit={event => { event.preventDefault(); submit('review') }}>
+      <fieldset className="dialog-fields" disabled={busy}>
+        <p className="panel-intro">Check a purchase against your saved balance, expenses and protected reserve.</p>
+        <p>Balance date for this assessment: <strong>{requestDate || 'Save your balance first'}</strong></p>
+        {(!requestDate || [...(preview?.missingInputs ?? []), ...issues].some(issue => issue.path.startsWith('profile.'))) && <button className="button secondary" type="button" onClick={() => onCorrect('balance')}>Open balance &amp; reserve</button>}
+        <label>Item name<input data-initial-focus required maxLength={160} value={draft.itemName} onChange={e => change('itemName', e.target.value)} /></label>
+        <div className="facts-grid">
+          <label>Purchase amount {profile?.homeCurrency && '(' + profile.homeCurrency + ')'}<input required inputMode="decimal" value={draft.amount} onChange={e => change('amount', e.target.value)} /></label>
+          <label>Completion deadline<input required type="date" min={requestDate || undefined} max={horizonDate(requestDate) || undefined} value={draft.desiredCompletionDate} onChange={e => change('desiredCompletionDate', e.target.value)} /></label>
+        </div>
+        <label>Purchase preference<select value={draft.planningGoal} onChange={e => change('planningGoal', e.target.value)}>
+          <option value="earliest">Buy as soon as I can afford it.</option>
+          <option value="flexibility">Keep my money available until the deadline.</option>
+          <option value="defer">Prefer to defer this purchase.</option>
+        </select></label>
+        <details className="form-details"><summary>Advanced settings</summary>
+          <p>By default, debits are checked before credits on the same day.</p>
+          <label className="check-label"><input type="checkbox" checked={draft.sameDayCashFlowOrdering === 'daily_netting_confirmed'}
+            onChange={e => change('sameDayCashFlowOrdering', e.target.checked ? 'daily_netting_confirmed' : '')} />
+            I accept daily netting, where same-day credits can cover debits regardless of when they settle.</label>
+        </details>
+      </fieldset>
+      {!covered && <div className="form-feedback"><p>Confirm upcoming expenses before checking affordability.</p>
+        <button className="button secondary" type="button" disabled={busy} onClick={() => onCorrect('coverage')}>Open expense coverage</button></div>}
+      <FieldFeedback id="purchase-help" messages={messages} />
+      <IssueList issues={issues} />
+      {preview && <SnapshotReadiness preview={preview} />}
+      {!!task.error && (ready && task.error instanceof Error ? <ForecastFailure message={task.error.message} /> : <FormError error={task.error} />)}
+      <p className="muted">First review your saved details, then check affordability. Neither step makes a payment.</p>
+      <div className="dialog-actions"><button className="button secondary" type="button" disabled={busy} onClick={cancel}>Cancel</button>
+        <button className="button secondary" type="submit" disabled={busy || messages.length > 0} aria-describedby={messages.length ? 'purchase-help' : undefined}>{task.pending === 'review' ? 'Reviewing…' : 'Review purchase details'}</button>
+        <button className="button primary" type="button" disabled={busy || !ready || !covered} aria-describedby="check-help" onClick={() => submit('check')}>{task.pending === 'check' ? 'Checking…' : 'Check affordability'}</button>
       </div>
-      <article className="panel" id="records"><h2>Financial records</h2><p className="panel-intro">Dated cash flows only. Currency conversion, recurring forecasts and installments are not supported by this preview.</p>
-        <button className="button secondary" type="button" disabled={editor != null || profileDirty} onClick={() => { setPreview(null); setEditor('new') }}>Add record</button>
-        {editor != null && <RecordEditor key={`${editor}-${revision}`} record={typeof editor === 'number' ? records.find(r => r.id === editor) : undefined} api={api} dirty={dirty} changed={changed} cancel={() => { setEditor(null); setUnsaved(profileDirty); setPreview(null); void refresh().catch(() => setError('Could not refresh saved records. Reload the page before previewing.')) }} />}
-        <div className="record-list">{records.length === 0 ? <p>No records saved. Expense coverage still needs your confirmation.</p> : records.map(record => <div className="fact-record" key={record.id}>
-          <div><strong>{record.label} · Record #{record.id}</strong><p>{record.kind} · {displayMoney(record.amount, record.currency ?? 'Currency unknown')} · Due {record.dueDate}</p><small>Settlement: {record.settlementDate ?? 'unknown'} · Cash: {record.cashState ?? 'unknown'} · Confirmation: {record.confirmation ?? 'unknown'} · Opening balance: {record.includedInOpeningBalance == null ? 'unknown' : record.includedInOpeningBalance ? 'included' : 'not included'}{!record.balanceInclusionCurrent ? ' — unknown/stale: review for current observation' : ''}</small>{record.kind === 'INCOME' && <small>Income type: {record.incomeKind ?? 'unknown'}</small>}</div>
-          <div className="fact-actions"><button className="button secondary" type="button" disabled={editor != null || profileDirty} onClick={() => { setPreview(null); setEditor(record.id) }}>Review details</button><button className="button secondary" type="button" disabled={editor != null || profileDirty} onClick={() => void run(async () => { await api(`/api/records/${record.id}`, { method: 'DELETE' }); await changed(); setNotice('Record removed. Reconfirm expense coverage.') })}>Remove</button></div>
-        </div>)}</div>
-      </article>
-      <article className="panel" id="expense-coverage"><h2>Expense coverage confirmation</h2>
-        <p role="status">{unsaved || profileDirty ? 'Unsaved financial edits — save them before confirming coverage.' : coverageState(profile, previewForm.requestDate)}</p>
-        <p className="panel-intro">Include rent, groceries, transport, utilities, and other expected expenses through {horizon || '90 days after your request date'}. Use the weekly allowance to cover spending you have yet to list. If you cannot estimate your expenses, leave coverage unconfirmed.</p>
-        <form className="form-stack" onSubmit={event => { event.preventDefault(); void run(async () => {
-          await api(`${FACTS}/coverage`, { method: 'PUT', body: JSON.stringify(coveragePayload(coverageThrough, coverageAcknowledged, weeklyAllowance)) })
-          setCoverageDirty(false)
-          setPreview(null); setForecast(null); setCoverageAcknowledged(false); await refresh(); setNotice('Coverage declaration saved. Run the preview to check all financial details.')
-        }) }}>
-          <label>Expenses complete through<input required type="date" value={coverageThrough} onChange={e => { setCoverageDirty(true); setCoverageThrough(e.target.value); setCoverageAcknowledged(false); setPreview(null) }} /></label>
-          <label>Weekly allowance for unlisted essentials<input required={coverageAcknowledged} inputMode="decimal" value={weeklyAllowance} onChange={e => { setCoverageDirty(true); setWeeklyAllowance(e.target.value); setCoverageAcknowledged(false); setPreview(null) }} /><small>Reserved at the start of each forecast week. Explicitly enter 0 if all essentials are already listed.</small></label>
-          <label className="check-label"><input type="checkbox" checked={coverageAcknowledged} onChange={e => { setCoverageDirty(true); setCoverageAcknowledged(e.target.checked); setPreview(null) }} />My listed expenses and allowance cover groceries, transport, and other essentials through this date.</label>
-          <small>An unchecked declaration withdraws confirmation; it never means your expenses are complete. Partial coverage cannot make the snapshot ready.</small>
-          <button className="button secondary" disabled={unsaved || profileDirty || editor != null} type="submit">Save my coverage declaration</button>
-        </form>
-      </article>
-    </fieldset>
-    <ForecastHistory api={api} latestId={forecast?.summary.id} />
-  </section>
+      <small id="check-help">{!ready ? 'Review the purchase details before checking affordability.' : !covered ? 'Confirm upcoming expenses to continue.' : 'Your purchase details are ready to check.'}</small>
+    </form>
+  }</Modal>
+}
+
+export function RecordEditor({ record, profile, api, onClose, onSave }: FormProps & {
+  record?: RecordItem; onSave: (record: RecordItem) => void
+}) {
+  const [initial] = useState(() => recordDraft(record))
+  const [form, setForm] = useState(initial)
+  const task = useSave()
+  const busy = !!task.pending
+  const dirty = (Object.keys(form) as (keyof RecordDraft)[]).some(key => initial[key] !== form[key])
+  const messages = profile?.financialProfileConfirmed ? recordFormIssues(form, profile, false) : ['Save your balance in Balance & reserve before editing this record.']
+  function change<K extends keyof RecordDraft>(field: K, value: RecordDraft[K]) {
+    setForm(current => ({ ...current, [field]: value }))
+    task.clearError()
+  }
+  return <Modal title={record ? 'Edit financial record' : 'Add financial record'} onClose={onClose} dirty={dirty} busy={busy}>{cancel =>
+    <form className="form-stack" onSubmit={event => {
+      event.preventDefault()
+      if (messages.length) return
+      void task.run('record', async () => {
+        const { kind, label, amount, dueDate, status, flexible, protectedExpense } = form
+        const saved = await api<RecordItem>(FACTS + '/records' + (record ? '/' + record.id + '/entry' : ''),
+          { method: record ? 'PUT' : 'POST', body: JSON.stringify({
+            record: { kind, label, amount: decimal(amount, true), dueDate, status, flexible, protectedExpense }, facts: recordPayload(form),
+          }) })
+        onSave(saved)
+      })
+    }}>
+      <fieldset className="dialog-fields" disabled={busy}>
+        <div className="facts-grid">
+          <label>Type<select value={form.kind} onChange={e => change('kind', e.target.value)}><option value="BILL">Bill</option><option value="EXPENSE">Expense</option><option value="INCOME">Income</option></select></label>
+          <label>Description<input data-initial-focus required maxLength={160} value={form.label} onChange={e => change('label', e.target.value)} /></label>
+          <label>Amount<input required inputMode="decimal" value={form.amount} onChange={e => change('amount', e.target.value)} /></label>
+          <label>Currency<Currency value={form.currency} onChange={value => change('currency', value)} /></label>
+          <label>Due date<input required type="date" value={form.dueDate} onChange={e => change('dueDate', e.target.value)} /></label>
+          <label>Settlement date<input required type="date" value={form.settlementDate} onChange={e => change('settlementDate', e.target.value)} /><small>When the cash is expected to move.</small></label>
+          <label>Cash state<select required value={form.cashState} onChange={e => change('cashState', e.target.value)}><option value="">Choose state</option>
+            {['settled','pending','scheduled','cancelled','failed','unrealized'].map(value => <option key={value}>{value}</option>)}</select></label>
+          <label>Confirmation<select required value={form.confirmation} onChange={e => change('confirmation', e.target.value)}><option value="">Choose confirmation</option>
+            <option value="confirmed">Confirmed</option><option value="unconfirmed">Unconfirmed</option><option value="unknown">Unknown</option></select></label>
+          {form.kind === 'INCOME' && <label>Income type<select value={form.incomeKind} onChange={e => change('incomeKind', e.target.value)}>
+            <option value="">Choose income type</option>{['salary','bonus','commission','refund','investment_gain','other'].map(k => <option key={k} value={k}>{k.replaceAll('_',' ')}</option>)}</select>
+            <small>The forecast counts confirmed salary as future income.</small></label>}
+          <label>Included in the latest balance?<select required value={form.inclusion} onChange={e => change('inclusion', e.target.value)}>
+            <option value="">Unknown or out of date</option><option value="true">Yes — included</option><option value="false">No — excluded</option></select>
+            <small>Only settled cash belongs in the observed balance.</small></label>
+        </div>
+        <details className="form-details"><summary>Advanced details</summary>
+          <div className="facts-grid">
+            <label>Ledger status<select value={form.status} onChange={e => change('status', e.target.value)}><option value="UPCOMING">Upcoming</option><option value="SETTLED">Settled</option></select></label>
+            <label className="check-label"><input type="checkbox" checked={form.flexible} onChange={e => change('flexible', e.target.checked)} />Flexible</label>
+            <label className="check-label"><input type="checkbox" checked={form.protectedExpense} onChange={e => change('protectedExpense', e.target.checked)} />Protected expense</label>
+          </div>
+        </details>
+        <small>Adding or editing a record means your upcoming expenses need review.</small>
+      </fieldset>
+      <FormError error={task.error} />
+      <SubmitActions name="Save record" messages={messages} id="record-help" busy={busy} cancel={cancel} />
+    </form>
+  }</Modal>
 }

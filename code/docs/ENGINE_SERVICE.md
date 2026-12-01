@@ -22,10 +22,13 @@ verified by the engine. Use `PLANNER_PROVIDER=anthropic` (the default),
 `ANTHROPIC_API_KEY`, and an optional `PLANNER_MODEL` to call an Anthropic model.
 The service calls Anthropic over HTTPS using Python's standard library.
 
-To use a local model, start llama.cpp on loopback and set
-`PLANNER_PROVIDER=llama_cpp`, `PLANNER_LOCAL_URL` to its HTTP origin, and
-`PLANNER_MODEL` to the model alias supplied to llama.cpp. The local provider
-uses the server's chat completions endpoint and needs no cloud API key.
+To use a local model, set `PLANNER_PROVIDER=llama_cpp`, `PLANNER_LOCAL_URL` to
+the server's HTTP origin, and `PLANNER_MODEL` to the alias supplied to llama.cpp.
+Use `http://127.0.0.1:8081` or `http://[::1]:8081` for a server on the engine's
+loopback interface. Use `http://host.docker.internal:8081` from Docker Desktop
+when llama.cpp runs on the host. The origin accepts an optional trailing slash.
+The client calls the chat completions endpoint without a cloud API key and
+rejects other hosts, protocols, credentials, paths, queries, and fragments.
 Restart the Python engine to apply configuration changes.
 
 `PLANNER_MODE=offline` uses a rule-based policy over the same verified

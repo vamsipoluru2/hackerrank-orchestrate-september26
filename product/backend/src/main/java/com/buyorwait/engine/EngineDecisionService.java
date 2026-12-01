@@ -1,6 +1,8 @@
 package com.buyorwait.engine;
 
 import com.buyorwait.finance.FinancialFactsRequests.SnapshotInput;
+import com.buyorwait.finance.PageView;
+import org.springframework.data.domain.Pageable;
 import com.buyorwait.user.UserRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Instant;
@@ -46,6 +48,11 @@ public class EngineDecisionService {
     public List<Summary> history(Authentication auth) {
         return decisions.findTop20ByOwnerIdOrderByCreatedAtDescIdDesc(owner(auth)).stream().map(EngineDecisionService::summary).toList();
     }
+    @Transactional(readOnly = true, timeout = 5)
+    public PageView<Summary> historyPage(Authentication auth, String query, String status, Pageable page) {
+        return PageView.of(decisions.search(owner(auth), query, status, page).map(EngineDecisionService::summary));
+    }
+
     @Transactional(readOnly = true, timeout = 5)
     public Detail find(Authentication auth, UUID id) {
         return detail(decisions.findByIdAndOwnerId(id, owner(auth)).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));

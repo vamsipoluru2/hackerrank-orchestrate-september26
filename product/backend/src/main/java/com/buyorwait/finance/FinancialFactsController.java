@@ -7,11 +7,15 @@ import com.buyorwait.engine.EngineContracts.Money;
 import com.buyorwait.engine.FinancialSnapshotAssembler;
 import com.buyorwait.user.AppUser;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -34,6 +38,37 @@ public class FinancialFactsController {
         AppUser owner = facts.profile(auth);
         return facts.listRecords(auth).stream().map(row -> view(row, owner)).toList();
     }
+    @GetMapping("/records/page")
+    PageView<EntryView> page(Authentication auth, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size, @RequestParam(defaultValue = "") String q,
+            @RequestParam(required = false) RecordKind kind, @RequestParam(required = false) RecordStatus status,
+            @RequestParam(defaultValue = "due") String sort) {
+        Sort order = switch (sort) {
+            case "due" -> Sort.by("dueDate", "id");
+            case "due_desc" -> Sort.by(Sort.Direction.DESC, "dueDate", "id");
+            case "newest" -> Sort.by(Sort.Direction.DESC, "createdAt", "id");
+            case "amount" -> Sort.by(Sort.Order.asc("eventCurrency"), Sort.Order.desc("amount"), Sort.Order.desc("id"));
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported record sort.");
+        };
+        return facts.page(auth, PageView.search(q), kind, status, PageView.request(page, size, 12, order));
+    }
+    @GetMapping("/records/summary")
+    FinancialFactsService.RecordSummary summary(Authentication auth) { return facts.summary(auth); }
+
+    @GetMapping("/records/{id}")
+    EntryView entry(Authentication auth, @PathVariable Long id) { return facts.entry(auth, id); }
+
+    @PostMapping("/records")
+    @ResponseStatus(HttpStatus.CREATED)
+    EntryView create(Authentication auth, @Valid @RequestBody EntryInput input) {
+        return facts.saveEntry(auth, null, input);
+    }
+
+    @PutMapping("/records/{id}/entry")
+    EntryView update(Authentication auth, @PathVariable Long id, @Valid @RequestBody EntryInput input) {
+        return facts.saveEntry(auth, id, input);
+    }
+
     @PutMapping("/records/{id}")
     RecordView record(Authentication auth, @PathVariable Long id, @Valid @RequestBody RecordFactsInput input) {
         FinancialRecord row = facts.updateRecord(auth, id, input);
@@ -56,6 +91,10 @@ public class FinancialFactsController {
             RecordStatus status, LocalDate settlementDate, String currency, FinancialFactTypes.CashState cashState,
             FinancialFactTypes.Confirmation confirmation, FinancialFactTypes.IncomeKind incomeKind,
             Boolean includedInOpeningBalance, boolean balanceInclusionCurrent) {}
+    public record EntryView(@JsonUnwrapped RecordView record, boolean flexible, boolean protectedExpense) {}
+    static EntryView entryView(FinancialRecord row, AppUser owner) {
+        return new EntryView(view(row, owner), row.isFlexible(), row.isProtectedExpense());
+    }
     private static ProfileView view(AppUser owner) {
         return new ProfileView(owner.getHomeCurrency(), new Money(owner.getCurrentBalance()), new Money(owner.getMinimumReserve()),
                 owner.getBalanceAsOfDate(), owner.getBalanceBasis(), owner.getFinancialProfileConfirmed(),

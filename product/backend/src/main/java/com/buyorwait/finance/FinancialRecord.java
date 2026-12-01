@@ -88,6 +88,11 @@ public class FinancialRecord {
     public FinancialRecord(AppUser owner, RecordKind kind, String label, BigDecimal amount, LocalDate dueDate,
             RecordStatus status, boolean flexible, boolean protectedExpense) {
         this.owner = owner;
+        updateEntry(kind, label, amount, dueDate, status, flexible, protectedExpense);
+    }
+
+    void updateEntry(RecordKind kind, String label, BigDecimal amount, LocalDate dueDate,
+            RecordStatus status, boolean flexible, boolean protectedExpense) {
         this.kind = kind;
         this.label = label;
         this.amount = amount;

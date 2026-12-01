@@ -2,6 +2,7 @@ package com.buyorwait.finance;
 
 import com.buyorwait.engine.EngineContracts.Money;
 import com.buyorwait.finance.FinancialFactTypes.*;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.LocalDate;
 
@@ -18,6 +19,8 @@ public final class FinancialFactsRequests {
             @NotNull @Pattern(regexp = "INR|USD|EUR|ZAR|IDR") String currency,
             @NotNull CashState cashState, @NotNull Confirmation confirmation,
             IncomeKind incomeKind, @NotNull Boolean includedInOpeningBalance) {}
+    public record EntryInput(@NotNull @Valid FinanceController.RecordRequest record,
+                             @NotNull @Valid RecordFactsInput facts) {}
     public record CoverageInput(@NotNull LocalDate expectedDebitsCompleteThrough,
                                 @NotNull Boolean confirmedByUser, @ExactMoney Money weeklyEssentialAllowance) {
         public CoverageInput(LocalDate through, Boolean confirmed) { this(through, confirmed, null); }

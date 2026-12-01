@@ -306,7 +306,7 @@ def _evaluate(snapshot, envelope, planner_mode):
         from purchase_planner import choose_plan
         options = [{"id": "defer", "date": None, "by_deadline": True}]
         for choice, day in (("earliest", earliest), ("deadline", deadline)):
-            if goal != "defer" and day and day <= deadline and is_payment_schedule_safe(timeline, [(day, amount)]):
+            if day and day <= deadline and is_payment_schedule_safe(timeline, [(day, amount)]):
                 options.append({"id": choice, "date": day.isoformat(), "by_deadline": True})
         try:
             mode = "offline" if len(options) == 1 else planner_mode
