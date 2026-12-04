@@ -47,7 +47,18 @@ python code/evaluation/tools/compare_planners.py
 python code/evaluation/tools/synthetic_benchmark.py
 ```
 
-The planner comparison defaults to the offline policy. Optional comparisons use `--llama MODEL=ORIGIN` or `--anthropic MODEL` with the appropriate configured provider. `--output PATH` writes a JSON report. Historic model comparisons and experimental grocery forecast runs are available through the archive.
+## Compare planner models
+
+The planner comparison defaults to the offline policy. Repeat `--llama MODEL=ORIGIN` to compare local llama.cpp models. The Groq and Gemini adapters use `--groq MODEL` and `--gemini MODEL`. Use `--free-tier` only after confirming the selected Groq account and Gemini key's project are on their free plans. The runner reads `GROQ_API_KEY` and `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) from the Git-ignored `.local/model-keys.env` file by default. `--keys-file` can point to a different local file. `--free-tier` excludes the legacy billable Anthropic option. [Six-model comparison and per-case results](MODEL_COMPARISON.md)
+
+```powershell
+python code/evaluation/tools/compare_planners.py --free-tier `
+  --llama qwen=http://127.0.0.1:8081 `
+  --groq openai/gpt-oss-20b --gemini gemini-3.5-flash-lite `
+  --output .local/free-planner-comparison.json
+```
+
+The JSON output separates raw choices from final, validated choices and records response latency, token usage, model errors, and fallbacks. The benchmark sends synthetic timing options and purchase preferences. It does not use customer records or change the deployed planner. The CLI paces cloud calls and stops a model run when a quota or access response prevents continuing.
 
 ## Recover historical evidence
 

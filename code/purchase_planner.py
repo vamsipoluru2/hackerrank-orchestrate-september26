@@ -31,16 +31,21 @@ def choose_plan(goal, options, *, mode):
     return selected
 
 
-def request_choice(goal, options, *, provider, model, origin=None, timeout=7):
+def choice_prompt(goal, options):
     order = GOAL_ORDER[goal]
     rank = {choice: index for index, choice in enumerate(order)}
     ranked = sorted(options, key=lambda option: rank.get(option["id"], len(order)))
     user_text = json.dumps({"goal": goal, "goal_order": order, "options": ranked}, separators=(",", ":"))
+    return PROMPT, user_text
+
+
+def request_choice(goal, options, *, provider, model, origin=None, timeout=7):
+    system_prompt, user_text = choice_prompt(goal, options)
     if provider == "anthropic":
-        return llm_provider.call_text(PROMPT, user_text, purpose="purchase_planning", model=model,
+        return llm_provider.call_text(system_prompt, user_text, purpose="purchase_planning", model=model,
                                       max_tokens=96, timeout=timeout)
     if provider == "llama_cpp":
-        return llm_provider.call_llama_cpp(PROMPT, user_text, model=model, origin=origin,
+        return llm_provider.call_llama_cpp(system_prompt, user_text, model=model, origin=origin,
                                            max_tokens=96, timeout=timeout)
     raise ValueError("PLANNER_PROVIDER must be anthropic or llama_cpp.")
 

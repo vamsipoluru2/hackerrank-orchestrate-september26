@@ -73,6 +73,8 @@ The offline run uses shipped evidence caches and writes one row per original req
 
 [Benchmark methods and limits](docs/BENCHMARKS.md) · [Regression and browser checks](docs/DEVELOPMENT.md#run-and-verify-locally)
 
+In a separate 36-case timing benchmark, **Qwen 3.8 27B on Groq Free** matched all 36 raw choices, compared with 21/36 for local Qwen2.5 0.5B, and reduced median response latency from 2,364 ms to 183 ms. The offline policy also matched 36/36 and remains the default. [Free-tier model comparison](docs/MODEL_COMPARISON.md)
+
 ## Current limits
 
 The app forecasts from user-supplied data. It has no bank connection or payment execution. Four development CSV cases still breached the reserve against independently realized grocery expenses. The website requires an explicit coverage declaration and weekly allowance. The local concurrency benchmark and external-provider verification limits are documented separately. [Known limitations](docs/LIMITATIONS.md) · [Performance report](docs/RELEASE_REPORT.md#measured-latency)
